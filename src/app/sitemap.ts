@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { htmlLangMap, routeLanguages, type RouteLanguage } from '@/i18n/locales';
+import { getAllArticleSlugs } from '@/modules/articles/public-api';
 import {
   getAllLandingCityPaths,
   getAllLandingMarketSlugs,
@@ -9,6 +10,7 @@ import {
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://trustgo.rentals';
 const publicSections = [
   '',
+  'article',
   'locations',
   'car-rental',
   'franchise',
@@ -51,5 +53,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     getAllLandingStorePaths().map((p) => localizedEntry(lang, `car-rental/${p.market}/${p.city}/${p.store}`))
   );
 
-  return [...pages, ...markets, ...cities, ...stores];
+  // Promotional road-trip guide articles
+  const articles = routeLanguages.flatMap((lang) =>
+    getAllArticleSlugs().map((slug) => localizedEntry(lang, `article/${slug}`))
+  );
+
+  return [...pages, ...markets, ...cities, ...stores, ...articles];
 }

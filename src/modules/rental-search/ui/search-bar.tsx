@@ -10,7 +10,7 @@ import { getDefaultLicenseCountry } from '../domain/countries';
 import { getAvailableStoreOffers } from '../domain/availability';
 import { RentalError } from '@/modules/reservation/domain/validation';
 import {
-  buildSearchQuery, createDefaultSearchForm, hasLocation, toDateInput, type SearchFormState,
+  addDays, buildSearchQuery, createDefaultSearchForm, hasLocation, toDateInput, type SearchFormState, type SearchLocation,
 } from '../domain/search-form';
 import { LocationField } from './search/location-field';
 import { DateRangeField } from './search/date-range-field';
@@ -23,19 +23,32 @@ type OpenField = 'pickup' | 'return' | 'dates' | null;
 
 interface SearchBarProps {
   lang: RouteLanguage;
-  /** card: home hero (stacked). bar: results page (single row). hero: full-width hero (1 row on PC, stacked on mobile). */
-  variant?: 'card' | 'bar' | 'hero';
+  /** card: home hero (stacked). bar: results page (single row). hero: full-width hero (1 row on PC, stacked on mobile). article: embedded inline search box in promotional articles. */
+  variant?: 'card' | 'bar' | 'hero' | 'article';
   initial?: SearchFormState;
+  defaultPickup?: SearchLocation;
+  defaultRentalDays?: number;
   onSubmitted?: () => void;
   className?: string;
 }
 
-export function SearchBar({ lang, variant = 'card', initial, onSubmitted, className }: SearchBarProps) {
+export function SearchBar({
+  lang,
+  variant = 'card',
+  initial,
+  defaultPickup,
+  defaultRentalDays,
+  onSubmitted,
+  className,
+}: SearchBarProps) {
   const { search, searching: submitting } = useSearchNavigation();
   const { t } = useI18n(lang);
-  const [form, setForm] = useState<SearchFormState>(
-    () => initial ?? createDefaultSearchForm(getDefaultLicenseCountry(lang))
-  );
+  const [form, setForm] = useState<SearchFormState>(() => {
+    if (initial) return initial;
+    const base = createDefaultSearchForm(getDefaultLicenseCountry(lang));
+    const returnDate = defaultRentalDays ? addDays(base.pickupDate, defaultRentalDays) : base.returnDate;
+    return defaultPickup ? { ...base, pickup: defaultPickup, returnDate } : { ...base, returnDate };
+  });
   const [openField, setOpenField] = useState<OpenField>(null);
   const [errors, setErrors] = useState<{ pickup?: string; return?: string }>({});
 
@@ -46,9 +59,19 @@ export function SearchBar({ lang, variant = 'card', initial, onSubmitted, classN
     // eslint-disable-next-line react-hooks/set-state-in-effect -- external system sync (cookie, client clock)
     setForm((prev) => {
       const next = !initial && saved ? { ...prev, licenseCountry: saved.toUpperCase() } : prev;
-      return next.pickupDate < today ? { ...createDefaultSearchForm(next.licenseCountry), pickup: next.pickup, dropoff: next.dropoff, differentReturn: next.differentReturn, driverAge: next.driverAge } : next;
+      if (next.pickupDate >= today) return next;
+      const fresh = createDefaultSearchForm(next.licenseCountry);
+      const returnDate = defaultRentalDays ? addDays(fresh.pickupDate, defaultRentalDays) : fresh.returnDate;
+      return {
+        ...fresh,
+        returnDate,
+        pickup: next.pickup,
+        dropoff: next.dropoff,
+        differentReturn: next.differentReturn,
+        driverAge: next.driverAge,
+      };
     });
-  }, [initial]);
+  }, [initial, defaultRentalDays]);
 
   const update = (patch: Partial<SearchFormState>) => setForm((prev) => ({ ...prev, ...patch }));
 
@@ -130,7 +153,13 @@ export function SearchBar({ lang, variant = 'card', initial, onSubmitted, classN
       lang={lang}
       value={form}
       onChange={(range) => update(range)}
-      className={variant === 'bar' ? 'min-w-0 lg:w-104 shrink-0' : variant === 'hero' ? 'w-full' : undefined}
+      className={
+        variant === 'bar'
+          ? 'min-w-0 lg:w-104 shrink-0'
+          : variant === 'hero' || variant === 'article'
+            ? 'w-full'
+            : undefined
+      }
       {...fieldOpen('dates')}
     />
   );
@@ -219,6 +248,72 @@ export function SearchBar({ lang, variant = 'card', initial, onSubmitted, classN
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 pt-2.5 border-t border-border text-xs text-foreground-secondary">
           <LicenseCountrySelect lang={lang} value={form.licenseCountry} onChange={setLicenseCountry} />
           <DriverAgeSelect lang={lang} value={form.driverAge} onChange={(driverAge) => update({ driverAge })} />
+        </div>
+      </form>
+    );
+  }
+
+  if (variant === 'article') {
+    return (
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className={cn(
+          'w-full rounded-card border border-border bg-background p-4 sm:p-5 text-foreground',
+          className
+        )}
+      >
+        {/* Top Return Mode Row */}
+        <div className="mb-3 flex flex-wrap items-center gap-4 text-body">
+          <label className="inline-flex min-h-11 items-center gap-2 cursor-pointer select-none">
+            <input
+              type="radio"
+              name="article-return-mode"
+              checked={!form.differentReturn}
+              onChange={() => update({ differentReturn: false })}
+              className="h-4 w-4 accent-primary cursor-pointer"
+            />
+            <span className="font-medium text-foreground">{t('search_same_location')}</span>
+          </label>
+          <label className="inline-flex min-h-11 items-center gap-2 cursor-pointer select-none">
+            <input
+              type="radio"
+              name="article-return-mode"
+              checked={form.differentReturn}
+              onChange={() => update({ differentReturn: true })}
+              className="h-4 w-4 accent-primary cursor-pointer"
+            />
+            <span className="font-medium text-foreground-secondary hover:text-foreground">
+              {t('search_different_location')}
+            </span>
+          </label>
+        </div>
+
+        {/* Middle Inputs Row: Location(s) + Date Range */}
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row">{locationFields}</div>
+          <div className="min-w-0">{dateField}</div>
+        </div>
+
+        {/* Bottom Driver Options + Search Submit */}
+        <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-caption text-foreground-secondary">
+            <DriverAgeSelect lang={lang} value={form.driverAge} onChange={(driverAge) => update({ driverAge })} />
+            <LicenseCountrySelect lang={lang} value={form.licenseCountry} onChange={setLicenseCountry} />
+          </div>
+          <Button
+            type="submit"
+            disabled={submitting}
+            className="h-12 w-full gap-2 px-6 text-sm font-semibold text-primary-foreground sm:w-auto sm:min-w-40 shrink-0"
+            aria-busy={submitting}
+          >
+            {submitting ? (
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            ) : (
+              <Search className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{submitting ? t('search_loading_vehicles') : t('search_submit')}</span>
+          </Button>
         </div>
       </form>
     );
