@@ -13,9 +13,6 @@ import { StructuredData } from '@/shared/ui/structured-data';
 
 type PageProps = { params: Promise<{ lang: string }> };
 
-export const dynamic = 'force-static';
-export const dynamicParams = false;
-
 export function generateStaticParams() {
   return routeLanguages.map((lang) => ({ lang }));
 }

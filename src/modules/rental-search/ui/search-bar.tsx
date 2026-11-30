@@ -304,15 +304,15 @@ export function SearchBar({
           <Button
             type="submit"
             disabled={submitting}
-            className="h-12 w-full gap-2 px-6 text-sm font-semibold text-primary-foreground sm:w-auto sm:min-w-40 shrink-0"
+            className="h-12 w-full gap-2 px-6 text-sm font-semibold text-white sm:w-auto sm:min-w-40 shrink-0"
             aria-busy={submitting}
           >
             {submitting ? (
-              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none text-white" aria-hidden="true" />
             ) : (
-              <Search className="h-4 w-4" aria-hidden="true" />
+              <Search className="h-4 w-4 text-white" aria-hidden="true" />
             )}
-            <span>{submitting ? t('search_loading_vehicles') : t('search_submit')}</span>
+            <span className="text-white">{submitting ? t('search_loading_vehicles') : t('search_submit')}</span>
           </Button>
         </div>
       </form>

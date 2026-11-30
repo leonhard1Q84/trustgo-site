@@ -16,9 +16,6 @@ type PageProps = {
   params: Promise<{ lang: string; slug: string }>;
 };
 
-export const dynamic = 'force-static';
-export const dynamicParams = false;
-
 export function generateStaticParams() {
   const slugs = getAllArticleSlugs();
   return routeLanguages.flatMap((lang) => slugs.map((slug) => ({ lang, slug })));
