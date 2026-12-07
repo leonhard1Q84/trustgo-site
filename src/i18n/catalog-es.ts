@@ -187,7 +187,7 @@ export const esTranslations: Record<string, string> = {
   manage_page_subtitle:
     'Introduce el código de confirmación de tu reserva y el apellido del conductor para ver el estado del bono, instrucciones de recogida o cancelar tu alquiler.',
   manage_code_label: 'Código de confirmación de reserva',
-  manage_code_placeholder: 'p. ej. TG-2026-88992',
+  manage_code_placeholder: 'p. ej. KMT4829',
   manage_lastname_label: 'Primer apellido del conductor',
   manage_lastname_placeholder: 'p. ej. García / Smith',
   manage_submit_button: 'Buscar detalles de la reserva',

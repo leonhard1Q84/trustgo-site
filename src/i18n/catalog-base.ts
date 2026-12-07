@@ -332,8 +332,8 @@ export const translations: Translations = {
   },
   manage_code_label: { EN: 'Booking Confirmation Code', ZH: '預訂確認號' },
   manage_code_placeholder: {
-    EN: 'e.g. TG-2026-88992',
-    ZH: '例如：TG-2026-88992',
+    EN: 'e.g. KMT4829',
+    ZH: '例如：KMT4829',
   },
   manage_lastname_label: {
     EN: 'Driver Last Name (Surname)',
@@ -1282,7 +1282,7 @@ export const translations: Translations = {
   bm_help_deposit: { EN: 'Payment & deposit explained', ZH: '付款與押金說明' },
   bm_help_all: { EN: 'Browse Help Center', ZH: '瀏覽幫助中心' },
 
-  bm_placeholder_code: { EN: 'e.g. TG-2026-88991', ZH: '例如 TG-2026-88991' },
+  bm_placeholder_code: { EN: 'e.g. KMT4829', ZH: '例如 KMT4829' },
   bm_placeholder_name: { EN: 'e.g. Smith / Wang', ZH: '例如 Smith / Wang' },
   bm_searching: { EN: 'Searching Itinerary...', ZH: '正在查詢行程...' },
   bm_find_add: { EN: 'Find & Add Reservation', ZH: '查詢並添加預訂' },

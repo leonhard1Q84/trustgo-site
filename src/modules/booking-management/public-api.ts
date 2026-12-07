@@ -1,6 +1,8 @@
 export * from './domain/types';
 export * from './application/booking-store';
 export { BookingVoucherHeader } from './ui/BookingVoucherHeader';
+export { BookingVoucher } from './ui/voucher/BookingVoucher';
+export { canIssueVoucher } from './presentation/voucher';
 export { DepotAccessGuide } from './ui/DepotAccessGuide';
 export { DepotHandoverSection } from './ui/DepotHandoverSection';
 export { VehicleTripCard } from './ui/VehicleTripCard';

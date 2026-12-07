@@ -1,7 +1,5 @@
 import React from 'react';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { isRouteLanguage } from '@/i18n/locales';
 import { readPageBooking } from '@/modules/booking-management/application/read-page-booking';
 import { BookingDetailsView } from './BookingDetailsView';
@@ -10,7 +8,11 @@ import type { Metadata } from 'next';
 
 export const dynamic = 'force-dynamic';
 
-export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}): Promise<Metadata> {
   const { lang } = await params;
   return {
     title: isRouteLanguage(lang) ? `${getTranslation('bm_view_details', lang)} | TrustGo` : 'TrustGo',
@@ -21,38 +23,31 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
 
 export default async function BookingDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ lang: string; confirmationCode: string }>;
+  searchParams: Promise<{ view?: string | string[] }>;
 }) {
-  const resolvedParams = await params;
+  const [resolvedParams, resolvedSearch] = await Promise.all([params, searchParams]);
   if (!isRouteLanguage(resolvedParams.lang)) notFound();
   const lang = resolvedParams.lang;
   const confirmationCode = resolvedParams.confirmationCode;
+  const rawView = Array.isArray(resolvedSearch.view) ? resolvedSearch.view[0] : resolvedSearch.view;
+  const returnPath =
+    rawView === 'voucher'
+      ? `/${lang}/booking/${encodeURIComponent(confirmationCode)}?view=voucher`
+      : `/${lang}/booking/${encodeURIComponent(confirmationCode)}`;
 
-  const booking = await readPageBooking(confirmationCode, lang, `/${lang}/booking/${encodeURIComponent(confirmationCode)}`);
+  const booking = await readPageBooking(confirmationCode, lang, returnPath);
 
   return (
-    <div className="py-8 bg-muted min-h-dvh">
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Breadcrumb navigation */}
-        <div className="flex items-center justify-between mb-6">
-          <Link
-            href={`/${lang}/manage-booking/orders`}
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-foreground-secondary hover:text-primary transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>{getTranslation('guest_back_list', lang)}</span>
-          </Link>
-
-        </div>
-
-        {/* Live Booking View */}
-        <BookingDetailsView
-          initialBooking={booking!}
-          confirmationCode={confirmationCode}
-          lang={lang}
-        />
-      </div>
+    <div className="py-8 bg-muted min-h-dvh print:py-0 print:bg-background">
+      <BookingDetailsView
+        initialBooking={booking!}
+        confirmationCode={confirmationCode}
+        lang={lang}
+        initialView={rawView}
+      />
     </div>
   );
 }

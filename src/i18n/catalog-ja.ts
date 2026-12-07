@@ -177,7 +177,7 @@ export const jaTranslations: Record<string, string> = {
   manage_page_subtitle:
     '予約確認番号と主運転者の姓を入力して、バウチャー状態、受取案内、料金内訳の確認やキャンセルが行えます。',
   manage_code_label: '予約確認番号',
-  manage_code_placeholder: '例: TG-2026-88992',
+  manage_code_placeholder: '例: KMT4829',
   manage_lastname_label: '主運転者の姓（英字表記）',
   manage_lastname_placeholder: '例: Sato / Smith',
   manage_submit_button: '予約内容を照会',
@@ -597,7 +597,7 @@ export const jaTranslations: Record<string, string> = {
   bm_help_deposit: '支払いとデポジットについて',
   bm_help_all: 'ヘルプセンターを見る',
 
-  bm_placeholder_code: '例: TG-2026-88991',
+  bm_placeholder_code: '例: KMT4829',
   bm_placeholder_name: '例: Smith / Wang',
   bm_searching: '旅程を検索中...',
   bm_find_add: '予約を検索・追加',

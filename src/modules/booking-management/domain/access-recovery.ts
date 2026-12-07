@@ -4,8 +4,10 @@ import { normalizeRouteLanguage, type RouteLanguage } from '@/i18n/locales';
 export function bookingLookupModalPath(lang: RouteLanguage, returnTo?: unknown) {
   const query = new URLSearchParams({ bookingLookup: '1' });
   const target = parseBookingReturnPath(returnTo, lang);
-  if (target)
-    query.set('returnTo', `/${lang}/${target.surface}/${encodeURIComponent(target.code)}`);
+  if (target) {
+    const suffix = target.voucherView ? '?view=voucher' : '';
+    query.set('returnTo', `/${lang}/${target.surface}/${encodeURIComponent(target.code)}${suffix}`);
+  }
   return `/${lang}?${query}`;
 }
 
@@ -23,13 +25,15 @@ function parseBookingReturnPath(value: unknown, lang: RouteLanguage) {
   )
     return null;
   const url = new URL(value, 'https://trustgo.invalid');
-  if (url.origin !== 'https://trustgo.invalid' || url.search || url.hash) return null;
+  if (url.origin !== 'https://trustgo.invalid' || url.hash) return null;
   const match = url.pathname.match(new RegExp(`^/${lang}/(booking|checkout)/([^/]+)$`));
   if (!match) return null;
+  const voucherView = match[1] === 'booking' && url.search === '?view=voucher';
+  if (url.search && !voucherView) return null;
   try {
     const code = decodeURIComponent(match[2]).trim().toUpperCase();
     if (!/^[A-Z0-9-]{1,100}$/.test(code)) return null;
-    return { surface: match[1], code };
+    return { surface: match[1], code, voucherView };
   } catch {
     return null;
   }
@@ -41,7 +45,7 @@ export function verifiedBookingReturnPath(
   code: string
 ): string | null {
   const target = parseBookingReturnPath(value, lang);
-  return target && target.code === code.trim().toUpperCase()
-    ? `/${lang}/${target.surface}/${encodeURIComponent(target.code)}`
-    : null;
+  if (!target || target.code !== code.trim().toUpperCase()) return null;
+  const suffix = target.voucherView ? '?view=voucher' : '';
+  return `/${lang}/${target.surface}/${encodeURIComponent(target.code)}${suffix}`;
 }

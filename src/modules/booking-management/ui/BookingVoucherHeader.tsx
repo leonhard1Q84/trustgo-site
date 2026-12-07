@@ -2,17 +2,23 @@
 
 import React, { useState } from 'react';
 import { useI18n } from '@/i18n/useI18n';
-import { Copy, Check, Printer, ShieldCheck, XCircle, AlertCircle, Info } from 'lucide-react';
+import { Copy, Check, FileText, ShieldCheck, XCircle, AlertCircle, Info } from 'lucide-react';
 import { BookingRecord } from '../domain/types';
 import { canCancelBooking } from '../domain/lifecycle';
+import { canIssueVoucher } from '../presentation/voucher';
 import { bookingStatusKey, hasFreeCancellation } from '../domain/status-presentation';
 
 interface BookingVoucherHeaderProps {
   booking: BookingRecord;
+  onOpenVoucher: () => void;
   onOpenCancelModal: () => void;
 }
 
-export function BookingVoucherHeader({ booking, onOpenCancelModal }: BookingVoucherHeaderProps) {
+export function BookingVoucherHeader({
+  booking,
+  onOpenVoucher,
+  onOpenCancelModal,
+}: BookingVoucherHeaderProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
@@ -24,11 +30,8 @@ export function BookingVoucherHeader({ booking, onOpenCancelModal }: BookingVouc
     } catch { /* A denied copy must not be reported as successful. */ }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   const isCancelled = booking.status === 'CANCELLED';
+  const showVoucherAction = canIssueVoucher(booking);
 
   return (
     <div className="bg-background rounded-card border border-border p-4 sm:p-5 mb-5">
@@ -74,20 +77,24 @@ export function BookingVoucherHeader({ booking, onOpenCancelModal }: BookingVouc
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap sm:justify-end">
-          <button
-            onClick={handlePrint}
-            className="px-3.5 py-2 rounded-control border border-border bg-background hover:bg-muted text-foreground font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <Printer className="w-3.5 h-3.5 text-foreground-secondary" />
-            <span>{t('bm_print_voucher')}</span>
-          </button>
+          {showVoucherAction && (
+            <button
+              type="button"
+              onClick={onOpenVoucher}
+              className="min-h-11 sm:min-h-10 px-3.5 py-2 rounded-control border border-border bg-background hover:bg-muted text-foreground font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5 text-foreground-secondary" aria-hidden="true" />
+              <span>{t('voucher_view')}</span>
+            </button>
+          )}
 
           {canCancelBooking(booking) && (
             <button
+              type="button"
               onClick={onOpenCancelModal}
-              className="px-3.5 py-2 rounded-control border border-border bg-background hover:bg-muted text-foreground-secondary hover:text-destructive font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="min-h-11 sm:min-h-10 px-3.5 py-2 rounded-control border border-border bg-background hover:bg-muted text-foreground-secondary hover:text-destructive font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <AlertCircle className="w-3.5 h-3.5" />
+              <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t('bm_cancel_reservation')}</span>
             </button>
           )}

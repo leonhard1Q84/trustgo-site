@@ -1,4 +1,4 @@
-import { randomUUID, createHash } from 'node:crypto';
+import { randomInt, randomUUID, createHash } from 'node:crypto';
 import { getVehicleById } from '@/modules/rental-search/domain/fleet-data';
 import { applyOfferToVehicle, getStoreOffer } from '@/modules/rental-search/domain/store-offers';
 import { getAvailableStoreOffers, validateSearch } from '@/modules/rental-search/domain/availability';
@@ -22,6 +22,21 @@ import { demoState } from '@/server/demo-state';
 import { poiCatalog } from '@/modules/destination-search/poi-catalog';
 import { getStoreByCode } from '@/modules/destination-search/store-directory';
 import { readDemoQuote, signDemoQuote, type DemoQuote } from './demo-quote';
+
+const CONFIRMATION_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+function generateConfirmationCode(existing: Map<string, unknown>): string {
+  for (let attempt = 0; attempt < 64; attempt += 1) {
+    let letters = '';
+    for (let i = 0; i < 3; i += 1) {
+      letters += CONFIRMATION_LETTERS[randomInt(CONFIRMATION_LETTERS.length)];
+    }
+    const digits = String(randomInt(10_000)).padStart(4, '0');
+    const code = `${letters}${digits}`;
+    if (!existing.has(code)) return code;
+  }
+  throw new RentalError('service_unavailable', 503);
+}
 
 export interface RentalAccess { sessionId: string; accountId?: string }
 export interface CreateReservationInput {
@@ -247,8 +262,9 @@ export function createReservation(input: CreateReservationInput, access: RentalA
     }
   }
   const pricing = calculateRatePricing(vehicle, trip, input.insuranceId, calculateEquipmentCost(equipment, trip.rentalDays));
-  const confirmationCode = `TG-${new Date().getUTCFullYear()}-${randomUUID().replaceAll('-', '').slice(0, 16).toUpperCase()}`;
-  const booking: BookingRecord = { confirmationCode, status: 'PENDING_PAYMENT', vehicle, trip, driver,
+  const confirmationCode = generateConfirmationCode(state.bookings);
+  const bookingOrderNumber = `TG-${new Date().getUTCFullYear()}-${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`;
+  const booking: BookingRecord = { confirmationCode, bookingOrderNumber, status: 'PENDING_PAYMENT', vehicle, trip, driver,
     insurance, equipment, pricing, paymentTransactionId: '', paymentStatus: 'unpaid', paidAmount: 0,
     createdAt: new Date().toISOString(), paymentDeadline: new Date(Math.min(Date.now() + HOLD_TTL, Date.parse(trip.pickupDateTime))).toISOString(),
     accountCreationStatus: accountConsent ? 'pending' : 'not_requested' };

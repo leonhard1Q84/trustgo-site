@@ -14,6 +14,7 @@ export type GuestOrderFilter = 'all' | 'pending_payment' | 'upcoming' | 'closed'
 
 export interface BookingRecord {
   confirmationCode: string;
+  bookingOrderNumber?: string;
   status: BookingStatus;
   vehicle: FleetVehicle;
   trip: RentalTripDetails;
