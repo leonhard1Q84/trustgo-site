@@ -1,3 +1,4 @@
+import { couponChannel } from '@/server/coupon-store';
 import React from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { isRouteLanguage } from '@/i18n/locales';
@@ -16,6 +17,11 @@ import { readRateSelection } from '@/modules/rate-details/domain/selection';
 import { buildCancellationPolicy } from '@/modules/rate-details/public-api';
 import { BookingProgressStepper } from '@/modules/reservation/public-api';
 import { RateDetailsView } from './RateDetailsView';
+import { readCouponChoice } from '@/server/read-coupon-choice';
+import { resolveRatePromotionCode } from '@/server/coupon-context';
+import { depotDateTime } from '@/modules/rental-search/domain/depot-time';
+import { getStoreOffer } from '@/modules/rental-search/domain/store-offers';
+import { getRentalDays } from '@/modules/rental-search/domain/search-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +49,26 @@ async function RateDetailsPage({
       : '';
   let details;
   const resultsHref = `/${lang}/rent?${buildSearchQuery(form)}`;
+  // Coupon layer: reuse the resolved session/held code only when it fits this offer (SC-003).
+  const promoParam = typeof resolvedSearchParams.promo === 'string' ? resolvedSearchParams.promo : undefined;
+  const freshDetails = async (offerId: string) => {
+    const offer = getStoreOffer(offerId);
+    const vehicle = getVehicleById(vehicleId);
+    if (!offer || !vehicle) return undefined;
+    const choice = await readCouponChoice(access => {
+      const code = resolveRatePromotionCode({
+        promoParam, access,
+        offer,
+        vehicle,
+        trip: {
+          pickupAtMs: Date.parse(depotDateTime(form.pickupDate, form.pickupTime, offer.timeZone)),
+          rentalDays: getRentalDays(form.pickupDate, form.returnDate, form.pickupTime, form.returnTime),
+        },
+      });
+      return {code, channel: couponChannel(access, code)};
+    });
+    return createRateDetails(form, offerId, lang, choice.code, choice.channel);
+  };
   try {
     if (existingId) {
       try {
@@ -52,7 +78,7 @@ async function RateDetailsPage({
           const offerId = typeof resolvedSearchParams.offer === 'string'
             ? resolvedSearchParams.offer
             : getAvailableStoreOffers(form).find(o => o.vehicleId === vehicleId)?.offerId;
-          if (offerId) details = createRateDetails(form, offerId, lang);
+          if (offerId) details = await freshDetails(offerId);
         } else {
           throw err;
         }
@@ -61,7 +87,7 @@ async function RateDetailsPage({
       const offerId = typeof resolvedSearchParams.offer === 'string'
         ? resolvedSearchParams.offer
         : getAvailableStoreOffers(form).find(o => o.vehicleId === vehicleId)?.offerId;
-      if (offerId) details = createRateDetails(form, offerId, lang);
+      if (offerId) details = await freshDetails(offerId);
     }
   } catch (error) {
     if (!(error instanceof RentalError) || !['rate_expired', 'rate_unavailable', 'invalid_search', 'invalid_driver'].includes(error.code)) throw error;

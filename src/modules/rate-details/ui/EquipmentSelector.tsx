@@ -10,9 +10,10 @@ interface EquipmentSelectorProps {
   onChange: (updated: SpecialEquipmentSelection) => void;
   currency?: string;
   rentalDays?: number;
+  includesGps?: boolean;
 }
 
-export function EquipmentSelector({ selection, onChange, currency = '$' }: EquipmentSelectorProps) {
+export function EquipmentSelector({ selection, onChange, includesGps, currency = '$' }: EquipmentSelectorProps) {
   const { t } = useI18n();
   const handleQuantityChange = (key: 'infantSeat' | 'childSeat' | 'boosterSeat', delta: number) => {
     const current = selection[key];
@@ -41,6 +42,7 @@ export function EquipmentSelector({ selection, onChange, currency = '$' }: Equip
       {/* List of Add-ons */}
       <div className="space-y-4">
         {EQUIPMENT_CATALOG.map((item) => {
+          if (includesGps && item.id === 'gpsNavigation') return null;
           const isQuantity =
             item.id === 'infantSeat' || item.id === 'childSeat' || item.id === 'boosterSeat';
           const qty = isQuantity

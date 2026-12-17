@@ -1,0 +1,17 @@
+/* Keep the bar measurable while it yields to booking controls and overlays. */
+.bar[data-visible='false'],
+body:has([data-cookie-consent], [role='dialog'][data-state='open'], input:focus, textarea:focus) .bar {
+  visibility: hidden;
+}
+
+@media (width < 64rem) {
+  /* Only the adjacent home enquiry button shares this row. */
+  .bar[data-visible='true'] + aside [data-contact-trigger] {
+    width: 3rem;
+    padding-inline: 0;
+  }
+
+  .bar[data-visible='true'] + aside [data-contact-trigger] span {
+    display: none;
+  }
+}

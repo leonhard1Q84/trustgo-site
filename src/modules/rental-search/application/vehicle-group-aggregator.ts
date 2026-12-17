@@ -32,7 +32,7 @@ export function aggregateVehicleGroups(
       .filter((o) => o.vehicleId === vehicle.id && matchesOfferFeatures(o, features))
       .sort((a, b) => a.distanceKm - b.distanceKm);
     if (!matching.length) return [];
-    const totals = matching.map((o) => o.pricePerDay * days);
+    const totals = matching.map((o) => Math.round(o.pricePerDay * days * 100) / 100);
     const lowest = Math.min(...totals);
     const pricesDiffer = lowest < Math.max(...totals);
     return [{

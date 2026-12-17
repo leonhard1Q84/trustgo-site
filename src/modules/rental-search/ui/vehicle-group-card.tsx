@@ -141,7 +141,7 @@ export function VehicleGroupCard({ group, lang, rentalDays, buildHref }: Vehicle
         'inline-flex items-center justify-center rounded-control font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         size === 'md'
           ? 'h-11 w-full bg-primary px-5 text-sm text-primary-foreground hover:bg-primary-hover md:w-32'
-          : 'h-9 min-w-20 border border-foreground px-4 text-sm text-foreground hover:bg-muted'
+          : 'h-9 min-w-20 border border-primary px-4 text-sm text-primary hover:bg-primary hover:text-primary-foreground'
       )}
     >
       {t('results_select')}
@@ -149,17 +149,44 @@ export function VehicleGroupCard({ group, lang, rentalDays, buildHref }: Vehicle
     </Link>
   );
 
-  const price = (offer: PricedOffer, align: 'right' | 'left' = 'right') => (
-    <div className={align === 'right' ? 'md:text-right' : undefined}>
-      <p className="text-2xl font-semibold leading-tight tabular-nums text-foreground">
-        {offer.currency}
-        {offer.totalPrice}
-      </p>
-      <p className="mt-1 text-xs leading-5 tabular-nums text-muted-foreground">
-        {t('search_rental_days').replace('{days}', String(rentalDays))} · {t('results_price_per_day').replace('{price}', `${offer.currency}${offer.pricePerDay}`)}
-      </p>
-    </div>
-  );
+  const formatPrice = (value: number) => {
+    const rounded = Math.round(value * 100) / 100;
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+  };
+
+  const price = (offer: PricedOffer, align: 'right' | 'left' = 'right') => {
+    const originalTotal = offer.couponApplied
+      ? Math.round(offer.couponApplied.originalPricePerDay * rentalDays * 100) / 100
+      : null;
+    const saved = originalTotal ? Math.round((originalTotal - offer.totalPrice) * 100) / 100 : 0;
+
+    return (
+      <div className={align === 'right' ? 'md:text-right' : undefined}>
+        {offer.couponApplied && (
+          <p className="mb-1 flex flex-wrap items-center justify-between gap-1.5 md:justify-end">
+            <span className="inline-flex items-center rounded-tag bg-warm-strong px-2 py-0.5 text-caption font-bold text-white">
+              {saved > 0
+                ? t('coupon_you_save').replace('{amount}', `${offer.currency}${formatPrice(saved)}`)
+                : t('coupon_applied_tag')}
+            </span>
+            {originalTotal && originalTotal > offer.totalPrice && (
+              <span className="text-caption tabular-nums text-muted-foreground line-through">
+                {offer.currency}
+                {formatPrice(originalTotal)}
+              </span>
+            )}
+          </p>
+        )}
+        <p className="text-2xl font-bold leading-tight tabular-nums text-foreground">
+          {offer.currency}
+          {formatPrice(offer.totalPrice)}
+        </p>
+        <p className="mt-1 text-caption leading-5 tabular-nums text-muted-foreground">
+          {t('search_rental_days').replace('{days}', String(rentalDays))} · {t('results_price_per_day').replace('{price}', `${offer.currency}${formatPrice(offer.pricePerDay)}`)}
+        </p>
+      </div>
+    );
+  };
 
   return (
     <article className="rounded-card border border-border bg-background">
@@ -203,7 +230,7 @@ export function VehicleGroupCard({ group, lang, rentalDays, buildHref }: Vehicle
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
-            className="flex h-11 w-full items-center justify-center gap-1 text-sm font-semibold text-foreground hover:bg-muted cursor-pointer"
+            className="flex h-11 w-full items-center justify-center gap-1 text-sm font-semibold text-primary hover:bg-muted hover:text-primary-hover cursor-pointer"
           >
             {expanded
               ? t('results_hide_depots')
@@ -220,10 +247,16 @@ export function VehicleGroupCard({ group, lang, rentalDays, buildHref }: Vehicle
                   </div>
                   <div className="flex shrink-0 items-center justify-between gap-4">
                     <p className="text-base font-semibold tabular-nums text-foreground">
+                      {offer.couponApplied && (
+                        <span className="mr-1.5 text-xs font-normal tabular-nums text-muted-foreground line-through">
+                          {offer.currency}
+                          {formatPrice(offer.couponApplied.originalPricePerDay * rentalDays)}
+                        </span>
+                      )}
                       {offer.currency}
-                      {offer.totalPrice}
+                      {formatPrice(offer.totalPrice)}
                       <span className="ml-1 text-xs font-normal text-muted-foreground">
-                        {t('results_price_per_day').replace('{price}', `${offer.currency}${offer.pricePerDay}`)}
+                        {t('results_price_per_day').replace('{price}', `${offer.currency}${formatPrice(offer.pricePerDay)}`)}
                       </span>
                     </p>
                     {selectLink(offer, 'sm')}

@@ -2,12 +2,14 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  CheckCircle2,
   FilterX,
   RotateCcw,
   ShieldAlert,
+  Tag,
   X,
 } from 'lucide-react';
-import { type RouteLanguage } from '@/i18n/locales';
+import { routeToLanguage, type RouteLanguage } from '@/i18n/locales';
 import { getTranslation } from '@/i18n/useI18n';
 import { Button } from '@/shared/ui/button';
 import { FilterChip } from '@/shared/ui/filter-chip';
@@ -29,6 +31,8 @@ import { ResultFiltersDialog } from './result-filters-dialog';
 import { ResultFilterPanel } from './result-filter-panel';
 import { CategoryChipsRow } from './category-tiles';
 import { FILTER_LABEL_KEYS } from './result-filter-labels';
+import { ApplyDiscountDialog } from '@/modules/coupon/ui/apply-discount-dialog';
+import type { Language } from '@/i18n/locales';
 
 type SortKey = 'recommended' | 'price_low' | 'size';
 
@@ -46,6 +50,14 @@ const SORTERS: Record<SortKey, (a: VehicleGroup, b: VehicleGroup) => number> = {
   size: (a, b) => b.vehicle.seats - a.vehicle.seats || b.vehicle.bags - a.vehicle.bags,
 };
 
+/** Public-safe coupon context resolved server-side for this trip (SPEC §3.4). */
+export interface SearchCouponContext {
+  names: Record<Language, string>;
+  promotionCode: string;
+  chips: { layer: 'rate' | 'coupon'; label: string }[];
+  signedIn?: boolean;
+}
+
 interface RentalResultsViewProps {
   offers: StoreOffer[];
   vehicles: FleetVehicle[];
@@ -58,17 +70,30 @@ interface RentalResultsViewProps {
   onEditSearch?: () => void;
   resultsCheckedAt?: string;
   resultsExpiresAt?: string;
+  couponContext?: SearchCouponContext;
+  couponMismatch?: boolean;
 }
 
 export function RentalResultsView({
   vehicles, offers, lang, pickupLocation, licenseCountry, rentalDays, searchParams, docNotice,
-  resultsCheckedAt, resultsExpiresAt,
+  resultsCheckedAt, resultsExpiresAt, couponContext, couponMismatch,
 }: RentalResultsViewProps) {
   const t = (k: string) => getTranslation(k, lang);
   const [filters, setFilters] = useState<ResultFilters>(EMPTY_FILTERS);
   const [sortBy, setSortBy] = useState<SortKey>('recommended');
   const [noticeOpen, setNoticeOpen] = useState(true);
-  const { refresh } = useSearchNavigation();
+  const { refresh, search } = useSearchNavigation();
+
+  // A leftover ?promo= would re-win over the session discount the dialog just set.
+  const onCouponApplied = useCallback(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('promo')) {
+      url.searchParams.delete('promo');
+      search(url.pathname + url.search);
+    } else {
+      refresh();
+    }
+  }, [refresh, search]);
 
   const { searchExpiryDialog, isSearchRefreshing } = useSearchExpiry({
     isActive: offers.length > 0,
@@ -118,6 +143,7 @@ export function RentalResultsView({
     Object.entries(searchParams).forEach(([key, value]) => {
       if (typeof value === 'string') params.set(key, value);
     });
+    params.delete('promo');
     params.set('days', String(rentalDays));
     params.set('licenseCountry', licenseCountry);
     params.set('pickup', pickupLocation);
@@ -253,32 +279,94 @@ export function RentalResultsView({
                 })}
               </div>
 
-              <div className="mt-3 lg:mt-0">
-                <CategoryChipsRow
-                  stats={categoryStats}
-                  selected={filters.category.length === 1 ? (filters.category[0] as CategoryOption) : null}
-                  onSelect={(option) => setFilters((f) => ({ ...f, category: option ? [option] : [] }))}
-                  t={t}
-                />
+              <div className="mt-3 flex flex-col gap-3 lg:mt-0 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0 flex-1">
+                  <CategoryChipsRow
+                    stats={categoryStats}
+                    selected={filters.category.length === 1 ? (filters.category[0] as CategoryOption) : null}
+                    onSelect={(option) => setFilters((f) => ({ ...f, category: option ? [option] : [] }))}
+                    t={t}
+                  />
+                </div>
+                <div className="flex shrink-0 items-center justify-between gap-3 lg:justify-end">
+                  <p className="text-sm text-foreground-secondary lg:hidden">
+                    {t('results_count').replace('{count}', String(visible.length))}
+                  </p>
+                  <label className="flex shrink-0 items-center gap-2 text-sm text-foreground-secondary">
+                    <span>{t('results_sort_label')}</span>
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as SortKey)}
+                      className="h-9 rounded-full border border-border-strong bg-background px-3 text-sm font-medium text-foreground focus:border-foreground focus:outline-none cursor-pointer"
+                    >
+                      <option value="recommended">{t('results_sort_recommended')}</option>
+                      <option value="price_low">{t('results_sort_price')}</option>
+                      <option value="size">{t('results_sort_size')}</option>
+                    </select>
+                  </label>
+                </div>
               </div>
 
-              <div className="mt-3 flex items-center justify-between gap-4 lg:mt-0">
-                <p className="text-sm text-foreground-secondary">
-                  {t('results_count').replace('{count}', String(visible.length))}
-                </p>
-                <label className="flex shrink-0 items-center gap-2 text-sm text-foreground-secondary">
-                  <span>{t('results_sort_label')}</span>
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as SortKey)}
-                    className="h-9 rounded-full border border-border-strong bg-background px-3 text-sm font-medium text-foreground focus:border-foreground focus:outline-none cursor-pointer"
-                  >
-                    <option value="recommended">{t('results_sort_recommended')}</option>
-                    <option value="price_low">{t('results_sort_price')}</option>
-                    <option value="size">{t('results_sort_size')}</option>
-                  </select>
-                </label>
-              </div>
+              <p className="hidden text-sm text-foreground-secondary lg:block">
+                {t('results_count').replace('{count}', String(visible.length))}
+              </p>
+
+              {couponMismatch && <p role="status" className="py-2 text-body text-foreground-secondary">{t('coupon_not_applicable')}</p>}
+              {/* Full-width coupon status bar directly above vehicle cards */}
+              {couponContext ? (
+                <div
+                  role="status"
+                  className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-card border border-warm/30 bg-warm-light px-4 py-3 lg:mt-0"
+                >
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="inline-flex items-center gap-1.5 text-body font-bold text-warm-strong">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{t('coupon_applied_banner')}</span>
+                    </span>
+                    <span className="text-body font-semibold text-foreground">
+                      {couponContext.names[routeToLanguage(lang)] ?? couponContext.names.EN}
+                    </span>
+                  </div>
+                  <ApplyDiscountDialog
+                    lang={lang}
+                    trip={{
+                      rentalDays,
+                      pickupDate: typeof searchParams.pickupDate === 'string' ? searchParams.pickupDate : undefined,
+                      pickupTime: typeof searchParams.pickupDate === 'string' ? searchParams.pickupDate.split('T')[1] : undefined,
+                      storeCode: typeof searchParams.pickupStoreCode === 'string' ? searchParams.pickupStoreCode : offers[0]?.storeCode,
+                    }}
+                    appliedName={couponContext.names[routeToLanguage(lang)]}
+                    onApplied={onCouponApplied}
+                    trigger={
+                      <Button type="button" variant="text" size="sm" className="h-9 shrink-0 px-2 text-body font-semibold">
+                        {t('coupon_switch')}
+                      </Button>
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-card border border-border bg-muted px-4 py-2.5 lg:mt-0">
+                  <span className="flex min-w-0 items-center gap-2 text-body text-foreground-secondary">
+                    <Tag className="h-4 w-4 shrink-0 text-warm-strong" aria-hidden="true" />
+                    <span className="truncate font-medium text-foreground">{t('coupon_claim_hint_title')}</span>
+                  </span>
+                  <ApplyDiscountDialog
+                    lang={lang}
+                    trip={{
+                      rentalDays,
+                      pickupDate: typeof searchParams.pickupDate === 'string' ? searchParams.pickupDate : undefined,
+                      pickupTime: typeof searchParams.pickupDate === 'string' ? searchParams.pickupDate.split('T')[1] : undefined,
+                      storeCode: typeof searchParams.pickupStoreCode === 'string' ? searchParams.pickupStoreCode : offers[0]?.storeCode,
+                    }}
+                    onApplied={onCouponApplied}
+                    trigger={
+                      <Button type="button" variant="text" size="sm" className="h-9 shrink-0 px-2 text-body font-semibold">
+                        {t('coupon_apply_title')}
+                      </Button>
+                    }
+                  />
+                </div>
+              )}
 
               {/* 3. 筛选无匹配分支（Filtered to 0） */}
               {visible.length === 0 ? (
@@ -314,7 +402,7 @@ export function RentalResultsView({
                       lang={lang}
                       rentalDays={rentalDays}
                       buildHref={(offer) =>
-                        `/${lang}/rent/${group.vehicle.id}?${detailQuery}&offer=${encodeURIComponent(offer.offerId)}`
+                        `/${lang}/rent/${group.vehicle.id}?${detailQuery}&offer=${encodeURIComponent(offer.offerId)}&promo=${offer.couponApplied ? couponContext?.promotionCode : 'none'}`
                       }
                     />
                   ))}

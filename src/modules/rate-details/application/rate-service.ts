@@ -145,7 +145,7 @@ export function calculateRatePricing(
   equipmentCost: number = 0
 ): RatePricingBreakdown {
   const safeDays = Math.max(1, trip.rentalDays);
-  const baseRentalSubtotal = vehicle.pricePerDay * safeDays;
+  const baseRentalSubtotal = Math.round(vehicle.pricePerDay * safeDays * 100) / 100;
 
   const selectedInsurance =
     STANDARD_INSURANCE_PACKAGES.find((pkg) => pkg.id === insuranceId) ||
@@ -167,11 +167,18 @@ export function calculateRatePricing(
   // Optional equipment and special fees are collected at the pick-up counter.
   const payAtCounter = equipmentCost + specialFeesSubtotal;
 
+  // A bound coupon already lowered the daily rate on the vehicle; surface the
+  // saving as a separate display line without changing any totals (SPEC §3.5).
+  const couponDiscount = trip.coupon
+    ? Math.round(Math.max(0, trip.coupon.originalPricePerDay - vehicle.pricePerDay) * safeDays * 100) / 100
+    : undefined;
+
   return {
     currency: vehicle.currency,
     dailyRate: vehicle.pricePerDay,
     rentalDays: safeDays,
     baseRentalSubtotal,
+    couponDiscount,
     insurancePackageId: selectedInsurance.id,
     insuranceDailyRate: selectedInsurance.dailyRate,
     insuranceSubtotal,

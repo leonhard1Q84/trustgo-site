@@ -14,13 +14,14 @@ import {
 import { BookingRecord } from '../domain/types';
 import { paymentStatusKey } from '../domain/status-presentation';
 import { buildDepotStoreInfo } from '@/modules/rate-details/domain/depot-info';
+import { routeToLanguage } from '@/i18n/locales';
 
 interface BookingDetailsSidebarProps {
   booking: BookingRecord;
 }
 
 export function BookingDetailsSidebar({ booking }: BookingDetailsSidebarProps) {
-  const { t } = useI18n();
+  const { t, routeLang } = useI18n();
   const [copiedPhone, setCopiedPhone] = useState(false);
 
   const { pricing, vehicle, insurance, trip, status } = booking;
@@ -146,6 +147,18 @@ export function BookingDetailsSidebar({ booking }: BookingDetailsSidebarProps) {
                   {pricing.baseRentalSubtotal}
                 </span>
               </div>
+              {booking.coupon && (
+                <div className="flex items-center justify-between">
+                  <span className="truncate">
+                    {t('coupon_booking_line')} · {booking.coupon.names[routeToLanguage(routeLang)] ?? booking.coupon.names.EN}
+                  </span>
+                  <span className="font-medium text-warm-strong tabular-nums">
+                    {booking.coupon.discountAmount > 0
+                      ? `−${pricing.currency}${booking.coupon.discountAmount}`
+                      : t('bm_included')}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span>{vehicle.mileagePolicy}</span>
                 <span className="font-medium text-foreground">

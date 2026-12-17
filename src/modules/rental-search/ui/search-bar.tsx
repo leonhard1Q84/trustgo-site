@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { HomeDiscount } from '@/modules/home/ui/home-offers';
 import { Loader2, Search } from 'lucide-react';
 import type { RouteLanguage } from '@/i18n/locales';
 import { useI18n } from '@/i18n/useI18n';
@@ -23,11 +24,13 @@ type OpenField = 'pickup' | 'return' | 'dates' | null;
 
 interface SearchBarProps {
   lang: RouteLanguage;
-  /** card: home hero (stacked). bar: results page (single row). hero: full-width hero (1 row on PC, stacked on mobile). article: embedded inline search box in promotional articles. */
-  variant?: 'card' | 'bar' | 'hero' | 'article';
+  /** card: home hero (stacked). bar: results page (single row). hero: full-width hero (1 row on PC, stacked on mobile). article: embedded inline search box in promotional articles. deal: borderless compact vertical form inside campaign floating card. */
+  variant?: 'card' | 'bar' | 'hero' | 'article' | 'deal';
   initial?: SearchFormState;
   defaultPickup?: SearchLocation;
   defaultRentalDays?: number;
+  /** Extra `a=b&c=d` appended to the results query (e.g. a campaign promo code). */
+  querySuffix?: string;
   onSubmitted?: () => void;
   className?: string;
 }
@@ -38,6 +41,7 @@ export function SearchBar({
   initial,
   defaultPickup,
   defaultRentalDays,
+  querySuffix,
   onSubmitted,
   className,
 }: SearchBarProps) {
@@ -105,7 +109,7 @@ export function SearchBar({
     }
     setErrors({});
     onSubmitted?.();
-    search(`/${lang}/rent?${buildSearchQuery(form)}`);
+    search(`/${lang}/rent?${buildSearchQuery(form)}${querySuffix ? `&${querySuffix}` : ''}`);
   };
 
   const fieldOpen = (field: Exclude<OpenField, null>) => ({
@@ -151,12 +155,13 @@ export function SearchBar({
   const dateField = (
     <DateRangeField
       lang={lang}
+      compact={variant === 'deal'}
       value={form}
       onChange={(range) => update(range)}
       className={
         variant === 'bar'
           ? 'min-w-0 lg:w-104 shrink-0'
-          : variant === 'hero' || variant === 'article'
+          : variant === 'hero' || variant === 'article' || variant === 'deal'
             ? 'w-full'
             : undefined
       }
@@ -177,6 +182,7 @@ export function SearchBar({
       </label>
       <DriverAgeSelect lang={lang} value={form.driverAge} onChange={(driverAge) => update({ driverAge })} />
       <LicenseCountrySelect lang={lang} value={form.licenseCountry} onChange={setLicenseCountry} />
+      {variant === 'card' && <HomeDiscount form={form} lang={lang} />}
     </div>
   );
 
@@ -315,6 +321,45 @@ export function SearchBar({
             <span className="text-white">{submitting ? t('search_loading_vehicles') : t('search_submit')}</span>
           </Button>
         </div>
+      </form>
+    );
+  }
+
+  if (variant === 'deal') {
+    return (
+      <form onSubmit={handleSubmit} noValidate className={cn('w-full text-foreground', className)}>
+        <div className="space-y-3">
+          {locationFields}
+          <label className="inline-flex min-h-9 items-center gap-2 text-body font-medium text-foreground-secondary hover:text-foreground cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={form.differentReturn}
+              onChange={(e) => update({ differentReturn: e.target.checked })}
+              className="h-4 w-4 rounded-tag border-input accent-primary cursor-pointer"
+            />
+            <span>{t('search_different_location')}</span>
+          </label>
+          {dateField}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-caption text-foreground-secondary">
+          <DriverAgeSelect lang={lang} value={form.driverAge} onChange={(driverAge) => update({ driverAge })} />
+          <LicenseCountrySelect lang={lang} value={form.licenseCountry} onChange={setLicenseCountry} />
+        </div>
+
+        <Button
+          type="submit"
+          disabled={submitting}
+          className="mt-4 h-12 w-full gap-2 rounded-control text-body-large font-semibold"
+          aria-busy={submitting}
+        >
+          {submitting ? (
+            <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          ) : (
+            <Search className="h-5 w-5" aria-hidden="true" />
+          )}
+          <span>{submitting ? t('search_loading_vehicles') : t('search_submit')}</span>
+        </Button>
       </form>
     );
   }

@@ -522,7 +522,49 @@ async function checkApi() {
     for (const cookie of response.cookies.getAll()) jar.set(cookie.name, cookie.value);
     return { response, data: await response.json() };
   }
+  async function checkCouponRemoval() {
+    // Exercise the real coupon client and route together. Only supply the browser's
+    // origin and cookie handling here, leaving request headers to the client.
+    const couponRoute = require('../src/app/api/coupons/[...action]/route.ts');
+    const coupons = require('../src/modules/coupon/application/coupon-service.ts');
+    const originalFetch = globalThis.fetch;
+    const originalNow = Date.now;
+    try {
+      Date.now = () => Date.parse('2026-12-17T00:00:00Z');
+      globalThis.fetch = async (path, init) => {
+        const url = new URL(path, 'http://rental.test');
+        const req = new Request(url, init);
+        req.headers.set('Origin', url.origin);
+        const action = url.pathname.split('/').slice(3);
+        const response = await couponRoute[req.method](req, { params: Promise.resolve({ action }) });
+        for (const cookie of response.cookies.getAll()) jar.set(cookie.name, cookie.value);
+        return response;
+      };
+      for (const account of [null, { account_id: key() }]) {
+        currentAccount = account;
+        jar.clear();
+        await coupons.redeemCouponCode('GOTRAVEL20');
+        const home = () => coupons.getRecommendation('rentalDays=3');
+        assert.equal((await home()).selected.promotionCode, 'TG20');
+        await coupons.clearSessionDiscount();
+        await coupons.clearSessionDiscount();
+        assert.equal((await home()).selected, undefined);
+        assert.equal((await coupons.getSessionDiscount()).discount, null);
+        const { applicable } = await coupons.getEligibleCoupons({ rentalDays: 4 });
+        assert.ok(applicable.some(({ coupon }) => coupon.promotionCode === 'TG20'));
+        await coupons.applySessionDiscount('TG20');
+        assert.equal((await home()).selected.promotionCode, 'TG20');
+      }
+      passed++; console.log('✓ guest and member can remove the selected credit on a shorter trip and reuse it later');
+    } finally {
+      globalThis.fetch = originalFetch;
+      Date.now = originalNow;
+      currentAccount = null;
+      jar.clear();
+    }
+  }
   try {
+    await checkCouponRemoval();
     const emptyGuest = await request('GET', ['guest-bookings']);
     assert.deepEqual(emptyGuest.data, { status: 'missing', orders: [] });
     assert.equal(emptyGuest.response.headers.get('set-cookie'), null);
@@ -660,5 +702,9 @@ async function checkApi() {
     passed++; console.log('✓ revoked, removed and expired guest cookies lose grants even while the account stays signed in');
   } finally { Module._load = load; }
 }
+require('./coupon-scenarios.cjs')({
+  test, rejects, rental, access, form, input, key, vehicles: FLEET_VEHICLES, offers: getAvailableStoreOffers,
+});
+
 checkApi().then(() => console.log(`\n${passed} rental business scenarios passed.`))
   .catch(error => { console.error(error); process.exitCode = 1; });

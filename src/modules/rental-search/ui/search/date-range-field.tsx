@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { Popover, PopoverAnchor, PopoverContent } from '@/shared/ui/popover';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/shared/ui/dialog';
 import { Button } from '@/shared/ui/button';
+import { cn } from '@/shared/ui/utils';
 import { useIsTabletUp } from '@/shared/ui/use-media-query';
 import { getRentalDays, parseDateInput, toDateInput } from '../../domain/search-form';
 import { DateRangePicker, type DateRangeValue } from './date-range-picker';
@@ -19,10 +20,11 @@ interface DateRangeFieldProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   className?: string;
+  compact?: boolean;
 }
 
 /** One field for the whole rental period: pick-up | rental days | return. */
-export function DateRangeField({ lang, value, onChange, open, onOpenChange, className }: DateRangeFieldProps) {
+export function DateRangeField({ lang, value, onChange, open, onOpenChange, className, compact }: DateRangeFieldProps) {
   const { t } = useI18n(lang);
   const isTabletUp = useIsTabletUp();
   const locale = htmlLangMap[lang];
@@ -30,8 +32,8 @@ export function DateRangeField({ lang, value, onChange, open, onOpenChange, clas
   const [draft, setDraft] = useState<DateRangeValue>(value);
 
   const formatter = useMemo(
-    () => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', weekday: 'short' }),
-    [locale]
+    () => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', weekday: compact ? undefined : 'short' }),
+    [locale, compact]
   );
   const format = (date: string, time: string) => (date ? `${formatter.format(parseDateInput(date))} ${time}` : '—');
   const days = getRentalDays(value.pickupDate, value.returnDate, value.pickupTime, value.returnTime);
@@ -42,6 +44,7 @@ export function DateRangeField({ lang, value, onChange, open, onOpenChange, clas
     onOpenChange(true);
   };
 
+  const valueClass = cn('block text-sm font-medium tabular-nums text-foreground', !compact && 'truncate');
   const trigger = (
     <button
       type="button"
@@ -49,12 +52,12 @@ export function DateRangeField({ lang, value, onChange, open, onOpenChange, clas
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-label={`${t('search_pickup_date')} ${format(value.pickupDate, value.pickupTime)}, ${t('search_return_date')} ${format(value.returnDate, value.returnTime)}, ${daysLabel}`}
-      className={fieldBoxClass(false, 'w-full cursor-pointer')}
+      className={fieldBoxClass(false, compact ? 'h-auto min-h-14 w-full cursor-pointer gap-2 px-3 py-2' : 'w-full cursor-pointer')}
     >
       <CalendarDays className="h-5 w-5 shrink-0 text-foreground" aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <FieldLabel>{t('search_pickup_date')}</FieldLabel>
-        <span suppressHydrationWarning className="block truncate text-sm font-medium tabular-nums text-foreground">
+        <span suppressHydrationWarning className={valueClass}>
           {format(value.pickupDate, value.pickupTime)}
         </span>
       </span>
@@ -63,7 +66,7 @@ export function DateRangeField({ lang, value, onChange, open, onOpenChange, clas
       </span>
       <span className="min-w-0 flex-1 text-right">
         <FieldLabel>{t('search_return_date')}</FieldLabel>
-        <span suppressHydrationWarning className="block truncate text-sm font-medium tabular-nums text-foreground">
+        <span suppressHydrationWarning className={valueClass}>
           {format(value.returnDate, value.returnTime)}
         </span>
       </span>

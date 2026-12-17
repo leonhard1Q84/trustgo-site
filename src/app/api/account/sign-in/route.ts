@@ -1,3 +1,5 @@
+import { saveGuestCoupons } from '@/server/coupon-store';
+import { rentalAccess } from '@/server/rental-access';
 import { accountRoute } from '@/server/account-route';
 import {NextResponse} from 'next/server';
 import {CustomerAccountStore, toPublicProfile} from '@/server/customerAccountStore';
@@ -51,6 +53,8 @@ async function handlePOST(request: Request) {
     }
 
     // Success: Create session and set cookie
+    const guest = await rentalAccess();
+    if (guest && !guest.accountId) saveGuestCoupons(guest.sessionId, account.account_id);
     const session = CustomerAccountStore.createSession(account.account_id, account.primary_email);
     const response = NextResponse.json({
       success: true,

@@ -78,6 +78,7 @@ export function CookieConsent({ lang }: CookieConsentProps) {
 
   return (
     <aside
+      data-cookie-consent
       aria-label={getTranslation('cookie_consent_title', lang)}
       className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 sm:max-w-md z-50 bg-background border border-border rounded-card shadow-overlay p-5 transition-all duration-300 animate-fade-in"
     >

@@ -1,4 +1,5 @@
 import { FleetVehicle } from '@/modules/rental-search/domain/fleet-data';
+import type { CouponQuoteRef } from '@/modules/coupon/domain/types';
 
 export type InsurancePackageId = 'basic' | 'inclusive' | 'zero-excess';
 
@@ -71,6 +72,8 @@ export interface RentalTripDetails {
   rateExpiresAt?: string;
   /** Service clock at the last quote read; device clock must not invalidate a quote. */
   rateCheckedAt?: string;
+  /** Coupon bound to this quote's promotional rate (SPEC §5 报价券引用). */
+  coupon?: CouponQuoteRef;
 }
 
 export interface CancellationStep {
@@ -111,6 +114,8 @@ export interface RatePricingBreakdown {
   securityDeposit: number;
   payNow: number;
   payAtCounter: number;
+  /** Rate-subtotal saving already reflected in `baseRentalSubtotal` (display line only). */
+  couponDiscount?: number;
 }
 
 export interface VehicleRateDetails {

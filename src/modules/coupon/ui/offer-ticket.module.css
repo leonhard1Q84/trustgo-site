@@ -1,0 +1,34 @@
+.ticket {
+  --stub-width: 4.25rem;
+  /* Punch the two notches through both halves at the perforation. */
+  mask-image:
+    radial-gradient(circle at var(--stub-width) top, transparent 4px, black 5px),
+    radial-gradient(circle at var(--stub-width) bottom, transparent 4px, black 5px);
+  mask-composite: intersect;
+}
+
+.stub {
+  width: var(--stub-width);
+}
+
+@media (width >= 40rem) {
+  .ticket {
+    --stub-width: 5.75rem;
+  }
+}
+
+.large {
+  --stub-width: 5rem;
+}
+
+@media (width >= 24rem) {
+  .large {
+    --stub-width: 6rem;
+  }
+}
+
+@media (width >= 40rem) {
+  .large {
+    --stub-width: 7.5rem;
+  }
+}

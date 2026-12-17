@@ -1,3 +1,5 @@
+import { HomeOfferProvider } from '@/modules/home/ui/home-offers';
+import { recommendOffer } from '@/server/coupon-recommendation';
 import React from 'react';
 import Image from 'next/image';
 import type { Metadata } from 'next';
@@ -8,6 +10,9 @@ import { SearchBar } from '@/modules/rental-search/ui/search-bar';
 import { ConfidenceFeatures } from '@/modules/home/ui/confidence-features';
 import { TravelerStories } from '@/modules/home/ui/traveler-stories';
 import { RoadTripInspirations } from '@/modules/home/ui/road-trip-inspirations';
+import { DealsTeaser } from '@/modules/home/ui/deals-teaser';
+
+export const revalidate = 300;
 
 export async function generateStaticParams() {
   return routeLanguages.map((lang) => ({ lang }));
@@ -65,6 +70,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
   const dict = getDictionary(lang);
 
   return (
+    <HomeOfferProvider initial={recommendOffer(null, 0, 0)}>
     <div className="w-full flex flex-col">
       {/* 1. Hero: photo is the protagonist; search card floats on it (PC) or follows it (H5) */}
       <section className="relative w-full lg:h-160">
@@ -81,7 +87,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
           <div className="absolute inset-0 bg-gradient-to-t from-foreground/70 via-foreground/20 to-transparent lg:bg-gradient-to-l lg:from-foreground/60 lg:via-foreground/10" />
         </div>
 
-        <div className="mx-auto flex h-full max-w-[1200px] items-center gap-12 px-4 sm:px-6 lg:relative lg:px-8">
+        <div id="rental-search" className="mx-auto scroll-mt-24 flex h-full max-w-[1200px] items-center gap-12 px-4 sm:px-6 lg:relative lg:px-8">
           <SearchBar lang={lang} className="relative -mt-6 border border-border lg:mt-0 lg:w-104 lg:shrink-0 lg:border-0" />
           {/* Single H1: overlays the photo bottom on H5, sits right of the card on PC */}
           <div className="absolute inset-x-0 top-0 flex h-72 flex-col justify-end px-4 pb-10 text-white sm:h-96 sm:px-6 lg:static lg:h-auto lg:flex-1 lg:items-end lg:p-0 lg:text-right">
@@ -104,7 +110,9 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
       {/* 4. Road Trip Inspirations */}
       <RoadTripInspirations lang={lang} dict={dict} />
 
+      <DealsTeaser lang={lang} />
       <FloatingContactWidget lang={lang} />
     </div>
+    </HomeOfferProvider>
   );
 }

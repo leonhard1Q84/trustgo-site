@@ -23,6 +23,8 @@ export interface StoreOffer {
   selfService: boolean; // smart keybox pick-up & return
   openAllHours: boolean; // depot counter open 24 hours
   inclusions: OfferInclusion[]; // extras included in the rate at no charge
+  /** Set server-side when a coupon repriced this line; carries the base rate for the strikethrough. */
+  couponApplied?: { originalPricePerDay: number };
 }
 
 export type OfferInclusion = 'additional_driver' | 'gps' | 'winter_tyres';

@@ -1,3 +1,5 @@
+import { saveGuestCoupons } from '@/server/coupon-store';
+import { rentalAccess } from '@/server/rental-access';
 import { accountRoute } from '@/server/account-route';
 import {NextResponse} from 'next/server';
 import {CustomerAccountStore, toPublicProfile} from '@/server/customerAccountStore';
@@ -12,6 +14,7 @@ import {
 } from '@/modules/customer-account/domain/account.rules';
 import {isRouteLanguage} from '@/i18n/locales';
 import {enqueueCustomerAccountNotification} from '@/server/customerAccountNotifications';
+import {grantWelcomePack} from '@/server/coupon-store';
 
 async function handlePOST(request: Request) {
   try {
@@ -122,6 +125,8 @@ async function handlePOST(request: Request) {
     }
 
     if (result.isNew) {
+      // SC-001: the new-customer welcome pack lands in the wallet at registration.
+      grantWelcomePack(result.account.account_id);
       enqueueCustomerAccountNotification({
         notification_type: 'account_created',
         account: result.account,
@@ -131,6 +136,8 @@ async function handlePOST(request: Request) {
     }
 
     // Sign in automatically
+    const guest = await rentalAccess();
+    if (guest && !guest.accountId) saveGuestCoupons(guest.sessionId, result.account.account_id);
     const session = CustomerAccountStore.createSession(result.account.account_id, result.account.primary_email);
     const response = NextResponse.json({
       success: true,

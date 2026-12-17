@@ -156,6 +156,7 @@ export function CheckoutCashierView({
             totalAmount={booking.pricing.payNow}
             currency={booking.pricing.currency}
             depositAmount={booking.vehicle.depositAmount}
+            couponDiscount={booking.pricing.couponDiscount}
             lang={lang}
           />
         </div>

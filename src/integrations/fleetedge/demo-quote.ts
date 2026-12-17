@@ -10,6 +10,9 @@ export interface DemoQuote {
   issued: number;
   expires: number;
   catalog: string;
+  /** FE rateQualifier.promotionCode applied to this quote; signed with the payload. */
+  promotionCode?: string;
+  channel?: string;
 }
 function secret() {
   const value = process.env.TRUSTGO_DEMO_QUOTE_SECRET;

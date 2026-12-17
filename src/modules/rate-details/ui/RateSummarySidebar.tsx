@@ -3,7 +3,7 @@
 import { formatTripDateTime } from '@/modules/rate-details/domain/format-trip';
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { MapPin, ChevronDown, ChevronRight, Lock } from 'lucide-react';
+import { CheckCircle2, MapPin, ChevronDown, ChevronRight, Lock, Tag } from 'lucide-react';
 import { FleetVehicle } from '@/modules/rental-search/domain/fleet-data';
 import { RatePricingBreakdown, RentalTripDetails } from '../domain/types';
 import { SpecialEquipmentSelection } from '../domain/equipment';
@@ -24,6 +24,8 @@ import {
   DialogClose,
 } from '@/shared/ui/dialog';
 import { RatePriceBreakdown } from './RatePriceBreakdown';
+import { ApplyDiscountDialog } from '@/modules/coupon/ui/apply-discount-dialog';
+import { routeToLanguage } from '@/i18n/locales';
 import {
   localizeVehicleName,
   localizeCounterType,
@@ -42,6 +44,8 @@ interface RateSummarySidebarProps {
   submitFormId?: string;
   actionFeedback?: React.ReactNode;
   rateReturnHref?: string;
+  /** Fresh-quote URL (no rateDetailsId) the coupon switcher reloads into. */
+  couponRepriceHref?: string;
 }
 
 function DepotRow({
@@ -111,6 +115,7 @@ export function RateSummarySidebar({
   submitFormId,
   actionFeedback,
   rateReturnHref,
+  couponRepriceHref,
 }: RateSummarySidebarProps) {
   const { t } = useI18n(lang);
   const compact = mode === 'driver-checkout';
@@ -179,6 +184,79 @@ export function RateSummarySidebar({
           )}
         </div>
 
+        {/* Prominent top-of-card coupon banner — visible above the fold */}
+        {(trip.coupon || (!compact && couponRepriceHref)) && (
+          trip.coupon ? (
+            <div
+              role="status"
+              className="rounded-control border border-warm/30 bg-warm-light p-3.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-1.5 text-body font-bold text-warm-strong">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {trip.coupon.names[routeToLanguage(lang)] ?? trip.coupon.names.EN}
+                  </span>
+                </span>
+                {!compact && couponRepriceHref && (
+                  <ApplyDiscountDialog
+                    lang={lang}
+                    trip={{
+                      rentalDays: trip.rentalDays,
+                      pickupDate: trip.pickupDateTime.slice(0, 10),
+                      pickupTime: trip.pickupDateTime.slice(11, 16),
+                      storeCode: trip.pickupStoreCode,
+                      segment: vehicle.segment,
+                    }}
+                    appliedName={trip.coupon.names[routeToLanguage(lang)]}
+                    onApplied={() => window.location.assign(couponRepriceHref)}
+                    trigger={
+                      <Button type="button" variant="text" size="sm" className="h-auto shrink-0 px-1 py-0 text-caption font-semibold">
+                        {t('coupon_switch')}
+                      </Button>
+                    }
+                  />
+                )}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-caption font-medium text-foreground-secondary">
+                  {trip.coupon.benefitLabels[routeToLanguage(lang)] ?? trip.coupon.benefitLabels.EN}
+                </span>
+                {(pricing.couponDiscount ?? 0) > 0 && (
+                  <span className="inline-flex items-center rounded-tag bg-warm-strong px-2 py-0.5 text-caption font-bold tabular-nums text-white">
+                    {t('coupon_you_save').replace('{amount}', money(pricing.couponDiscount!))}
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3 rounded-control border border-border bg-muted px-3.5 py-2.5">
+              <span className="flex min-w-0 items-center gap-1.5 text-caption font-medium text-foreground">
+                <Tag className="h-4 w-4 shrink-0 text-warm-strong" aria-hidden="true" />
+                <span className="truncate">{t('coupon_claim_hint_title')}</span>
+              </span>
+              {!compact && couponRepriceHref && (
+                <ApplyDiscountDialog
+                  lang={lang}
+                  trip={{
+                    rentalDays: trip.rentalDays,
+                    pickupDate: trip.pickupDateTime.slice(0, 10),
+                    pickupTime: trip.pickupDateTime.slice(11, 16),
+                    storeCode: trip.pickupStoreCode,
+                    segment: vehicle.segment,
+                  }}
+                  onApplied={() => window.location.assign(couponRepriceHref)}
+                  trigger={
+                    <Button type="button" variant="text" size="sm" className="h-auto shrink-0 px-1 py-0 text-caption font-semibold">
+                      {t('coupon_apply_title')}
+                    </Button>
+                  }
+                />
+              )}
+            </div>
+          )
+        )}
+
         {/* Pick-up & Return Depots with Map & Directions */}
         <div className="space-y-3.5 text-xs pb-4 border-b border-border">
           <DepotRow
@@ -212,6 +290,7 @@ export function RateSummarySidebar({
             </summary>
             <RatePriceBreakdown
               vehicle={vehicle}
+              trip={trip}
               pricing={pricing}
               insuranceName={insuranceName}
               equipment={equipment}
@@ -221,6 +300,7 @@ export function RateSummarySidebar({
         ) : (
           <RatePriceBreakdown
             vehicle={vehicle}
+            trip={trip}
             pricing={pricing}
             insuranceName={insuranceName}
             equipment={equipment}
@@ -354,6 +434,7 @@ export function RateSummarySidebar({
           <DialogBody className="min-h-0">
             <RatePriceBreakdown
               vehicle={vehicle}
+              trip={trip}
               pricing={pricing}
               insuranceName={insuranceName}
               equipment={equipment}

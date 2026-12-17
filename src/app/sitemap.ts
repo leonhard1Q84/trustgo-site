@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { htmlLangMap, routeLanguages, type RouteLanguage } from '@/i18n/locales';
 import { getAllArticleSlugs } from '@/modules/articles/public-api';
+import { runningCampaigns } from '@/modules/coupon/domain/catalog';
 import {
   getAllLandingCityPaths,
   getAllLandingMarketSlugs,
@@ -15,6 +16,7 @@ const publicSections = [
   'car-rental',
   'franchise',
   'about',
+  'deals',
   'help',
   'help/customer-service',
   'help/sipp-codes',
@@ -58,5 +60,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     getAllArticleSlugs().map((slug) => localizedEntry(lang, `article/${slug}`))
   );
 
-  return [...pages, ...markets, ...cities, ...stores, ...articles];
+  // Coupon marketing campaign landing pages
+  const deals = routeLanguages.flatMap((lang) =>
+    runningCampaigns().map((campaign) => localizedEntry(lang, `deals/${campaign.slug}`))
+  );
+
+  return [...pages, ...markets, ...cities, ...stores, ...articles, ...deals];
 }

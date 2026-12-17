@@ -12,6 +12,7 @@ import {
   LogOut,
   Settings,
   Smartphone,
+  TicketPercent,
 } from 'lucide-react';
 import type {RouteLanguage} from '@/i18n/locales';
 import {useI18n} from '@/i18n/useI18n';
@@ -20,7 +21,7 @@ import type {PublicAccountProfile} from '../domain/account.types';
 interface AccountOverviewHubProps {
   lang: RouteLanguage;
   account: PublicAccountProfile;
-  onSelectTab: (tab: 'account_info' | 'travelers' | 'contacts') => void;
+  onSelectTab: (tab: 'account_info' | 'travelers' | 'contacts' | 'coupons') => void;
   onSignOut: () => void;
 }
 
@@ -62,6 +63,12 @@ export const AccountOverviewHub: React.FC<AccountOverviewHubProps> = ({
       icon: Smartphone,
       title: t('account.section.contact_info'),
       action: () => onSelectTab('contacts'),
+    },
+    {
+      key: 'coupons' as const,
+      icon: TicketPercent,
+      title: t('coupon_wallet_title'),
+      action: () => onSelectTab('coupons'),
     },
   ];
 

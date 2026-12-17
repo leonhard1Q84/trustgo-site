@@ -13,7 +13,8 @@ import {
 } from '@/modules/rental-search/domain/vehicleLocalization';
 import { RentalTripDetails, SpecialEquipmentSelection } from '@/modules/rate-details/public-api';
 import { DriverDetails } from '@/modules/reservation/public-api';
-import { MapPin, Calendar, User } from 'lucide-react';
+import { MapPin, Calendar, Tag, User } from 'lucide-react';
+import { routeToLanguage } from '@/i18n/locales';
 
 interface CheckoutOrderSummaryProps {
   vehicle: FleetVehicle;
@@ -24,6 +25,7 @@ interface CheckoutOrderSummaryProps {
   totalAmount: number;
   currency: string;
   depositAmount: number;
+  couponDiscount?: number;
   lang?: string;
 }
 
@@ -35,6 +37,7 @@ export function CheckoutOrderSummary({
   totalAmount,
   currency,
   depositAmount,
+  couponDiscount,
   lang,
 }: CheckoutOrderSummaryProps) {
   const { t, routeLang } = useI18n(lang as RouteLanguage);
@@ -123,6 +126,19 @@ export function CheckoutOrderSummary({
             <span>{t('ck_cancellation')}</span>
             <span className="font-semibold text-success">{t('ck_free_48h')}</span>
           </div>
+          {trip.coupon && (
+            <div className="flex justify-between items-center gap-3 text-foreground-secondary">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Tag className="h-3.5 w-3.5 shrink-0 text-warm-strong" aria-hidden="true" />
+                <span className="truncate">
+                  {t('coupon_booking_line')} · {trip.coupon.names[routeToLanguage(activeLang as RouteLanguage)] ?? trip.coupon.names.EN}
+                </span>
+              </span>
+              {(couponDiscount ?? 0) > 0 && (
+                <span className="shrink-0 font-semibold tabular-nums text-warm-strong">−{currency}{couponDiscount}</span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Total Price Section */}

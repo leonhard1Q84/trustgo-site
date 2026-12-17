@@ -1,3 +1,4 @@
+import { readSessionDiscount, sessionKeyFor } from '@/server/coupon-store';
 import React from 'react';
 import { notFound } from 'next/navigation';
 import { routeLanguages, isRouteLanguage } from '@/i18n/locales';
@@ -11,6 +12,9 @@ import { getAvailableStoreOffers } from '@/modules/rental-search/domain/availabi
 import { RentalError } from '@/modules/reservation/domain/validation';
 import type { StoreOffer } from '@/modules/rental-search/domain/store-offers';
 import { localQuoteLifetimeMs } from '@/server/demo-mode';
+import { depotDateTime } from '@/modules/rental-search/domain/depot-time';
+import { readCouponChoice } from '@/server/read-coupon-choice';
+import { resolveSearchCoupon } from '@/server/coupon-context';
 
 // Rolling availability must use the request clock, never a build-time snapshot.
 export const dynamic = 'force-dynamic';
@@ -77,11 +81,35 @@ export default async function RentPage({
     docNotice = { isWarning: true, text: getTranslation('rental_invalid_search', lang) };
   }
 
+  // Coupon layer: ?promo= → session discount → best held coupon (SC-003).
+  const promoParam = typeof resolvedSearchParams.promo === 'string' ? resolvedSearchParams.promo : undefined;
+  const { resolvedCoupon, mismatched } = offers.length
+    ? await readCouponChoice(access => {
+      const requested = promoParam || (access && readSessionDiscount(sessionKeyFor(access))?.promotionCode);
+      const resolvedCoupon = resolveSearchCoupon({
+        promoParam, access, offers, vehicles: FLEET_VEHICLES,
+        trip: {
+          pickupAtMs: Date.parse(depotDateTime(form.pickupDate, form.pickupTime, offers[0].timeZone)),
+          rentalDays,
+        },
+      });
+      return { resolvedCoupon, mismatched: !!requested && requested !== resolvedCoupon?.context.coupon.promotionCode };
+    })
+    : { resolvedCoupon: undefined, mismatched: false };
+  const displayOffers = resolvedCoupon?.offers ?? offers;
+
   return (
     <RentalSearchResults
       form={form}
+      couponMismatch={mismatched}
       vehicles={FLEET_VEHICLES}
-      offers={offers}
+      offers={displayOffers}
+      couponContext={resolvedCoupon ? {
+        names: resolvedCoupon.context.coupon.names,
+        promotionCode: resolvedCoupon.context.coupon.promotionCode,
+        chips: resolvedCoupon.chips,
+        signedIn: Boolean(resolvedCoupon.context.userCouponId) || undefined,
+      } : undefined}
       lang={lang}
       pickupLocation={pickupLocation}
       licenseCountry={form.licenseCountry}

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "python3 scripts/preview.py dev",
+    "campaign:links": "node scripts/create-campaign-links.mjs",
     "preview": "python3 scripts/preview.py ensure",
     "preview:status": "python3 scripts/preview.py status",
     "preview:restart": "python3 scripts/preview.py restart",

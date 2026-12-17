@@ -13,6 +13,7 @@ import {
   LogOut,
   Settings,
   Smartphone,
+  TicketPercent,
 } from 'lucide-react';
 import type {RouteLanguage} from '@/i18n/locales';
 import {useI18n} from '@/i18n/useI18n';
@@ -33,12 +34,13 @@ import {AccountOverviewHub} from './AccountOverviewHub';
 import {AccountInfoModule} from './AccountInfoModule';
 import {AccountTravelersModule} from './AccountTravelersModule';
 import {AccountContactsModule} from './AccountContactsModule';
+import {CouponWalletModule} from '@/modules/coupon/ui/coupon-wallet-module';
 
 interface AccountProfilePageProps {
   lang: RouteLanguage;
 }
 
-type ModuleKey = 'overview' | 'account_info' | 'travelers' | 'contacts';
+type ModuleKey = 'overview' | 'account_info' | 'travelers' | 'contacts' | 'coupons';
 
 const defaultPreferences: AccountManagementPreferences = {
   notification_channels: ['email'],
@@ -62,7 +64,7 @@ export const AccountProfilePage: React.FC<AccountProfilePageProps> = ({lang}) =>
       router.replace(`/${lang}/manage-booking/orders`);
       return;
     }
-    if (tabFromQuery && ['account_info', 'travelers', 'contacts'].includes(tabFromQuery)) {
+    if (tabFromQuery && ['account_info', 'travelers', 'contacts', 'coupons'].includes(tabFromQuery)) {
       setActiveModule(tabFromQuery as ModuleKey);
     } else if (typeof window !== 'undefined') {
       if (window.innerWidth >= 1024) {
@@ -77,7 +79,7 @@ export const AccountProfilePage: React.FC<AccountProfilePageProps> = ({lang}) =>
   useEffect(() => {
     const handleCustomTabChange = (event: Event) => {
       const customEvent = event as CustomEvent<ModuleKey>;
-      if (customEvent.detail && ['account_info', 'travelers', 'contacts'].includes(customEvent.detail)) {
+      if (customEvent.detail && ['account_info', 'travelers', 'contacts', 'coupons'].includes(customEvent.detail)) {
         setActiveModule(customEvent.detail);
       }
     };
@@ -87,7 +89,7 @@ export const AccountProfilePage: React.FC<AccountProfilePageProps> = ({lang}) =>
         window.location.href = `/${lang}/manage-booking/orders`;
         return;
       }
-      if (currentTab && ['account_info', 'travelers', 'contacts'].includes(currentTab)) {
+      if (currentTab && ['account_info', 'travelers', 'contacts', 'coupons'].includes(currentTab)) {
         setActiveModule(currentTab as ModuleKey);
       } else {
         setActiveModule(window.innerWidth >= 1024 ? 'account_info' : 'overview');
@@ -420,6 +422,11 @@ export const AccountProfilePage: React.FC<AccountProfilePageProps> = ({lang}) =>
                   icon: Smartphone,
                   labelKey: 'account.section.contact_info',
                 },
+                {
+                  key: 'coupons' as const,
+                  icon: TicketPercent,
+                  labelKey: 'coupon_wallet_title',
+                },
               ].map(({key, icon: Icon, labelKey}) => {
                 const isActive = activeModule === key;
                 return (
@@ -536,6 +543,8 @@ export const AccountProfilePage: React.FC<AccountProfilePageProps> = ({lang}) =>
               onDefault={handleDefaultContact}
             />
           )}
+
+          {activeModule === 'coupons' && <CouponWalletModule lang={lang} />}
         </main>
       </div>
 

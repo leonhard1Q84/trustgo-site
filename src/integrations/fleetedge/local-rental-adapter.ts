@@ -22,6 +22,10 @@ import { demoState } from '@/server/demo-state';
 import { poiCatalog } from '@/modules/destination-search/poi-catalog';
 import { getStoreByCode } from '@/modules/destination-search/store-directory';
 import { readDemoQuote, signDemoQuote, type DemoQuote } from './demo-quote';
+import { findCouponByCode } from '@/modules/coupon/domain/catalog';
+import { couponAppliesToOffer, couponDailyRate, couponDiscountTotal } from '@/modules/coupon/domain/evaluation';
+import type { CouponQuoteRef } from '@/modules/coupon/domain/types';
+import { sessionKeyFor, markCouponInUse, markCouponUsed, releaseCouponFromBooking } from '@/server/coupon-store';
 
 const CONFIRMATION_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
@@ -74,7 +78,7 @@ function prune(now = Date.now()) {
   for (const [key, value] of state.operations) if (value.expires <= now) state.operations.delete(key);
 }
 
-function buildRateDetails(form: SearchFormState, offerId: string, lang: RouteLanguage, issued = Date.now(), expires = issued + localQuoteLifetimeMs()): RateDetails {
+function buildRateDetails(form: SearchFormState, offerId: string, lang: RouteLanguage, issued = Date.now(), expires = issued + localQuoteLifetimeMs(), promotionCode?: string): RateDetails {
   assertLocalRentalEnabled();
   validateSearch(form);
   form = { ...form, licenseCountry: normalizeLicenseCountry(form.licenseCountry) };
@@ -108,18 +112,36 @@ function buildRateDetails(form: SearchFormState, offerId: string, lang: RouteLan
     timeZone: offer.timeZone, offerId, rateExpiresAt: new Date(expires).toISOString(),
     rateCheckedAt: new Date(checkedAt).toISOString(),
   };
-  return { vehicle: applyOfferToVehicle(base, offer, routeToLanguage(lang)), trip, search: form };
+  const vehicle = applyOfferToVehicle(base, offer, routeToLanguage(lang));
+  // rateQualifier.promotionCode: reprice this offer line through the bound coupon.
+  const coupon = findCouponByCode(promotionCode);
+  if (coupon && couponAppliesToOffer(coupon,
+    { offerId: offer.offerId, storeCode: offer.storeCode, vehicleId: offer.vehicleId, segment: base.segment },
+    { pickupAtMs: Date.parse(pickup), rentalDays: trip.rentalDays })) {
+    const ref: CouponQuoteRef = {
+      couponId: coupon.couponId, promotionCode: coupon.promotionCode,
+      names: coupon.names, benefitLabels: coupon.benefitLabels,
+      originalPricePerDay: vehicle.pricePerDay,
+      benefitType: coupon.benefitType, perk: coupon.benefit.perk,
+    };
+    vehicle.pricePerDay = coupon.benefit.amountOff
+      ? Math.max(0, vehicle.pricePerDay - coupon.benefit.amountOff / trip.rentalDays)
+      : couponDailyRate(coupon, vehicle.pricePerDay);
+    trip.coupon = ref;
+  }
+  return { vehicle, trip, search: form };
 }
 
 function catalogVersion(details: RateDetails) {
   return createHash('sha256').update(JSON.stringify(details.vehicle)).digest('base64url');
 }
 
-export function createRateDetails(form: SearchFormState, offerId: string, lang: RouteLanguage): RateDetails {
-  const details = buildRateDetails(form, offerId, lang);
+export function createRateDetails(form: SearchFormState, offerId: string, lang: RouteLanguage, promotionCode?: string, channel?: string): RateDetails {
+  const details = buildRateDetails(form, offerId, lang, undefined, undefined, promotionCode);
+  if (details.trip.coupon) details.trip.coupon.channel = channel;
   details.trip.rateDetailsId = signDemoQuote({ form: details.search, offerId, lang,
     issued: Date.parse(details.trip.rateCheckedAt!), expires: Date.parse(details.trip.rateExpiresAt!),
-    catalog: catalogVersion(details) });
+    catalog: catalogVersion(details), promotionCode, channel });
   return details;
 }
 
@@ -127,8 +149,9 @@ function portableRate(id: string): { details: RateDetails; expires: number } | u
   if (typeof id !== 'string' || !id.startsWith('dq1.')) return undefined;
   const quote: DemoQuote = readDemoQuote(id);
   let details: RateDetails;
-  try { details = buildRateDetails(quote.form, quote.offerId, quote.lang, quote.issued, quote.expires); }
+  try { details = buildRateDetails(quote.form, quote.offerId, quote.lang, quote.issued, quote.expires, quote.promotionCode); }
   catch { throw new RentalError('rate_expired', 410); }
+  if (details.trip.coupon) details.trip.coupon.channel = quote.channel;
   // A catalog change invalidates an old quote rather than changing its agreed price.
   if (catalogVersion(details) !== quote.catalog) throw new RentalError('rate_expired', 410);
   details.trip.rateDetailsId = id;
@@ -164,6 +187,17 @@ function authorized(record: StoredBooking, access: RentalAccess) {
     || Boolean(access.accountId && record.owner.accountId === access.accountId);
 }
 
+/** SPEC SC-006/BR-007: keep the held coupon's state in step with its booking. */
+function syncCouponLifecycle(record: StoredBooking) {
+  const coupon = record.booking.coupon;
+  if (!coupon?.userCouponId) return;
+  if (record.booking.status === 'CONFIRMED' && record.booking.paymentStatus === 'paid') {
+    markCouponUsed(coupon.userCouponId);
+  } else if (record.booking.status === 'CANCELLED') {
+    releaseCouponFromBooking(coupon.userCouponId, record.booking.confirmationCode);
+  }
+}
+
 function reconcile(record: StoredBooking, now = Date.now()): BookingRecord {
   const booking = record.booking;
   if (record.localPaymentSettlesAt !== undefined && record.localPaymentSettlesAt <= now
@@ -181,6 +215,7 @@ function reconcile(record: StoredBooking, now = Date.now()): BookingRecord {
   // payment provider callback instead of inferring settlement from elapsed time.
   if (booking.refundStatus === 'processing' && booking.cancellation
     && Date.parse(booking.cancellation.cancelledAt) + 5_000 <= now) booking.refundStatus = 'refunded';
+  syncCouponLifecycle(record);
   return booking;
 }
 
@@ -196,6 +231,18 @@ function findAuthorized(id: string, access: RentalAccess): StoredBooking {
 
 export function readBooking(id: string, access: RentalAccess): BookingRecord {
   return structuredClone(findAuthorized(id, access).booking);
+}
+
+export function reconcileCouponBookings(access: RentalAccess) {
+  for (const record of state.bookings.values()) {
+    if (record.booking.coupon?.userCouponId && record.booking.status === 'PENDING_PAYMENT'
+      && authorized(record, access)) reconcile(record);
+  }
+}
+
+export function hasCompletedRental(access: RentalAccess) {
+  return !!access.accountId && [...state.bookings.values()].some(record =>
+    record.owner.accountId === access.accountId && record.expires > Date.now() && record.booking.status === 'COMPLETED');
 }
 
 export function listBookings(access: RentalAccess): BookingRecord[] {
@@ -248,6 +295,7 @@ export function createReservation(input: CreateReservationInput, access: RentalA
     return readBooking(previous.bookingId, access);
   }
   const { vehicle, trip, search } = getRateDetails(input.rateDetailsId);
+  if (trip.coupon?.perk === 'gps' && equipment.gpsNavigation) throw new RentalError('invalid_request', 400);
   // Recheck time and sellability at Reserve, even while the quote TTL is valid.
   if (Date.parse(trip.pickupDateTime) <= Date.now()) throw new RentalError('rate_unavailable', 409);
   if (!getAvailableStoreOffers(search).some(offer => offer.offerId === trip.offerId)) {
@@ -268,6 +316,20 @@ export function createReservation(input: CreateReservationInput, access: RentalA
     insurance, equipment, pricing, paymentTransactionId: '', paymentStatus: 'unpaid', paidAmount: 0,
     createdAt: new Date().toISOString(), paymentDeadline: new Date(Math.min(Date.now() + HOLD_TTL, Date.parse(trip.pickupDateTime))).toISOString(),
     accountCreationStatus: accountConsent ? 'pending' : 'not_requested' };
+  // The quote's coupon rides into the reservation; a held coupon locks to it (SC-005).
+  if (trip.coupon) {
+    const template = findCouponByCode(trip.coupon.promotionCode);
+    if (!template) throw new RentalError('rate_expired', 410);
+    const held = template.distribution === 'deal' ? undefined
+      : markCouponInUse(sessionKeyFor(access), template.couponId, confirmationCode);
+    if (template.distribution !== 'deal' && !held) throw new RentalError('rate_expired', 410);
+    booking.coupon = {
+      ...trip.coupon,
+      userCouponId: held?.userCouponId,
+      discountAmount: couponDiscountTotal(template,
+        trip.coupon.originalPricePerDay, trip.rentalDays),
+    };
+  }
   const expires = Date.now() + RETENTION;
   state.bookings.set(confirmationCode, { booking, owner: { ...access }, authorized: new Set(), expires, accountConsent });
   state.operations.set(key, { fingerprint: hash, bookingId: confirmationCode, expires });
@@ -302,6 +364,7 @@ export function payBooking(id: string, key: string, access: RentalAccess, scenar
   const result = localPaymentResult(scenario);
   record.booking.paymentStatus = result.paymentStatus;
   if (result.paymentStatus === 'paid') confirmLocalPayment(record.booking);
+  syncCouponLifecycle(record);
   if (['processing', 'unknown'].includes(result.paymentStatus)) record.localPaymentSettlesAt = Date.now() + 10_000;
   state.operations.set(operation, { fingerprint: hash, bookingId: record.booking.confirmationCode,
     expires: record.expires, errorCode: result.errorCode, errorStatus: result.errorStatus });
@@ -331,6 +394,7 @@ export function cancelReservation(id: string, input: { reason: string; version: 
   record.booking.refundStatus = estimate.refundAmount > 0 ? 'processing' : 'not_required';
   record.booking.cancellation = { cancelledAt: new Date().toISOString(), reason: input.reason,
     refundAmount: estimate.refundAmount, penaltyAmount: estimate.penaltyAmount };
+  syncCouponLifecycle(record);
   state.operations.set(operation, { fingerprint: hash, bookingId: id, expires: record.expires });
   return structuredClone(record.booking);
 }

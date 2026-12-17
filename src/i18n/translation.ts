@@ -9,9 +9,11 @@ import { checkoutTranslations } from './catalog-checkout';
 import { franchiseTranslations } from './catalog-franchise';
 import { bookingManagementTranslations } from './catalog-booking-management';
 import { rentalSearchTranslations } from './catalog-rental-search';
+import { couponTranslations } from './catalog-coupon';
 
 export function getTranslation(key: string, lang: RouteLanguage): string {
   const language = routeToLanguage(lang);
+  if (couponTranslations[key]) return couponTranslations[key][language];
   if (rentalSearchTranslations[key]) return rentalSearchTranslations[key][language];
   if (bookingManagementTranslations[key]) return bookingManagementTranslations[key][language];
   if (checkoutTranslations[key]) return checkoutTranslations[key][language];

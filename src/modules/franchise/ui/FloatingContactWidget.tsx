@@ -54,7 +54,12 @@ export function FloatingContactWidget({ lang, defaultOpen = false }: FloatingCon
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         {/* FAB Trigger Button */}
         <PopoverTrigger asChild>
-          <Button className="gap-2 rounded-full shadow-none">
+          <Button
+            data-contact-trigger
+            aria-label={t('franchise_consultation')}
+            title={t('franchise_consultation')}
+            className="gap-2 rounded-full shadow-none"
+          >
             <MessageCircle className="size-5" />
             <span>{t('franchise_consultation')}</span>
           </Button>

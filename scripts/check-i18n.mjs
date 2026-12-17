@@ -19,6 +19,7 @@ const sharedCatalogs = [
   'catalog-checkout.ts',
   'catalog-booking-management.ts',
   'catalog-rental-search.ts',
+  'catalog-coupon.ts',
 ].map((file) => join(sourceRoot, 'i18n', file));
 
 function extractKeys(content) {

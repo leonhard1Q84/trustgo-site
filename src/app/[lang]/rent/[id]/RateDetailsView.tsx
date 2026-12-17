@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Info } from 'lucide-react';
+import { CheckCircle2, Info } from 'lucide-react';
 import { FleetVehicle } from '@/modules/rental-search/domain/fleet-data';
 import {
   RentalTripDetails,
@@ -23,7 +23,7 @@ import {
   SearchRefreshSkeleton,
 } from '@/modules/rental-search/ui/SearchExpiryDialog';
 import { useI18n } from '@/i18n/useI18n';
-import { type RouteLanguage } from '@/i18n/locales';
+import { routeToLanguage, type RouteLanguage } from '@/i18n/locales';
 
 interface RateDetailsViewProps {
   vehicle: FleetVehicle;
@@ -53,7 +53,10 @@ export function RateDetailsView({
   const { t } = useI18n(lang as RouteLanguage);
   const [selectedInsurance, setSelectedInsurance] = useState<InsurancePackageId>(initialInsurance);
   const [equipment, setEquipment] = useState<SpecialEquipmentSelection>(
-    initialEquipment ?? getDefaultEquipmentSelection()
+    () => {
+      const selection = initialEquipment ?? getDefaultEquipmentSelection();
+      return trip.coupon?.perk === 'gps' ? { ...selection, gpsNavigation: false } : selection;
+    }
   );
 
   // Keep only public selections in the current entry, including the original quote TTL.
@@ -119,6 +122,30 @@ export function RateDetailsView({
         )}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           <div className="min-w-0 lg:col-span-8 space-y-8 md:space-y-10">
+            {trip.coupon && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warm/30 bg-warm-light px-4 py-3"
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="inline-flex items-center gap-1.5 text-body font-bold text-warm-strong">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{t('coupon_applied_banner')}</span>
+                  </span>
+                  <span className="text-body font-semibold text-foreground">
+                    {trip.coupon.names[routeToLanguage(lang)] ?? trip.coupon.names.EN}
+                  </span>
+                  <span className="text-caption font-medium text-foreground-secondary">
+                    {trip.coupon.benefitLabels[routeToLanguage(lang)] ?? trip.coupon.benefitLabels.EN}
+                  </span>
+                </div>
+                {(pricing.couponDiscount ?? 0) > 0 && (
+                  <span className="inline-flex shrink-0 items-center rounded-tag bg-warm-strong px-2.5 py-0.5 text-caption font-bold tabular-nums text-white">
+                    {t('coupon_you_save').replace('{amount}', `${pricing.currency}${pricing.couponDiscount}`)}
+                  </span>
+                )}
+              </div>
+            )}
             <VehicleSnapshot vehicle={vehicle} trip={trip} lang={lang} />
 
             <InsuranceComparison
@@ -131,6 +158,7 @@ export function RateDetailsView({
             />
 
             <EquipmentSelector
+              includesGps={trip.coupon?.perk === 'gps'}
               selection={equipment}
               onChange={setEquipment}
               currency={vehicle.currency}
@@ -152,6 +180,7 @@ export function RateDetailsView({
               pricing={pricing}
               equipment={equipment}
               rateReturnHref={`${refreshHref}&insurance=${selectedInsurance}&equipment=${encodeURIComponent(JSON.stringify(equipment))}`}
+              couponRepriceHref={`${refreshHref}&insurance=${selectedInsurance}&equipment=${encodeURIComponent(JSON.stringify(equipment))}`}
               lang={lang}
             />
           </div>

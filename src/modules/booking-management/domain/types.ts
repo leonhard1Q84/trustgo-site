@@ -6,6 +6,7 @@ import {
   SpecialEquipmentSelection,
 } from '@/modules/rate-details/public-api';
 import { DriverDetails } from '@/modules/reservation/public-api';
+import type { BookingCouponRef } from '@/modules/coupon/domain/types';
 
 export type BookingStatus =
   'CONFIRMED' | 'PENDING_PAYMENT' | 'ACTIVE_RENTAL' | 'COMPLETED' | 'CANCELLED';
@@ -28,6 +29,8 @@ export interface BookingRecord {
   paymentStatus?: 'unpaid' | 'processing' | 'paid' | 'failed' | 'unknown';
   accountCreationStatus?: 'not_requested' | 'pending' | 'created' | 'failed';
   paidAmount?: number;
+  /** Coupon bound to this reservation's promotional rate, if any. */
+  coupon?: BookingCouponRef;
   closureReason?: 'customer_cancelled' | 'payment_timeout';
   refundStatus?: 'not_required' | 'processing' | 'refunded' | 'failed';
   cancellation?: {

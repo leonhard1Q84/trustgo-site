@@ -3,13 +3,15 @@
 import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
-import type { RouteLanguage } from '@/i18n/locales';
+import { routeToLanguage, type RouteLanguage } from '@/i18n/locales';
 import type { FleetVehicle } from '@/modules/rental-search/domain/fleet-data';
-import type { RatePricingBreakdown } from '../domain/types';
+import type { RatePricingBreakdown, RentalTripDetails } from '../domain/types';
 import { getEquipmentChargeLines, type SpecialEquipmentSelection } from '../domain/equipment';
+import type { CouponPerk } from '@/modules/coupon/domain/types';
 
 interface RatePriceBreakdownProps {
   vehicle: FleetVehicle;
+  trip?: RentalTripDetails;
   pricing: RatePricingBreakdown;
   insuranceName: string;
   equipment?: SpecialEquipmentSelection;
@@ -60,8 +62,15 @@ function PriceLine({
   );
 }
 
+const PERK_LABEL_KEYS: Record<CouponPerk, string> = {
+  additional_driver: 'rs_filter_free_additional_driver',
+  gps: 'rs_filter_free_gps',
+  winter_tyres: 'rs_filter_winter_tyres',
+};
+
 export function RatePriceBreakdown({
   vehicle,
+  trip,
   pricing,
   insuranceName,
   equipment,
@@ -82,6 +91,8 @@ export function RatePriceBreakdown({
     gpsNavigation: 'eq_gps_name',
     snowChains: 'eq_snow_name',
   };
+  const coupon = trip?.coupon;
+  const couponName = coupon ? (coupon.names[routeToLanguage(lang)] ?? coupon.names.EN) : '';
 
   return (
     <section aria-label={t('rate_price_details')}>
@@ -89,9 +100,21 @@ export function RatePriceBreakdown({
       <div className="divide-y divide-border">
         <PriceGroup title={t('bm_daily_rate_calc')} amount={money(pricing.baseRentalSubtotal)}>
           <PriceLine
-            label={calculation(pricing.dailyRate, pricing.rentalDays)}
-            amount={money(pricing.baseRentalSubtotal)}
+            label={calculation(coupon?.originalPricePerDay ?? pricing.dailyRate, pricing.rentalDays)}
+            amount={money(coupon ? coupon.originalPricePerDay * pricing.rentalDays : pricing.baseRentalSubtotal)}
           />
+          {coupon && (pricing.couponDiscount ?? 0) > 0 && (
+            <PriceLine
+              label={`${t('coupon_line_label')} · ${couponName}`}
+              amount={`−${money(pricing.couponDiscount!)}`}
+            />
+          )}
+          {coupon?.perk && (
+            <PriceLine
+              label={`${t('coupon_perk_included')} · ${couponName}`}
+              amount={t(PERK_LABEL_KEYS[coupon.perk])}
+            />
+          )}
           <PriceLine
             label={
               vehicle.mileagePolicy === 'Unlimited Mileage'
