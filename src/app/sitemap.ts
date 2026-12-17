@@ -19,6 +19,13 @@ const publicSections = [
   'deals',
   'help',
   'help/customer-service',
+  'help/rental-flow',
+  'help/driving-guides',
+  'help/driving-guides/japan',
+  'help/driving-guides/taiwan',
+  'help/driving-guides/thailand',
+  'help/driving-guides/korea',
+  'help/refueling',
   'help/sipp-codes',
   'help/pet-travel',
 ];

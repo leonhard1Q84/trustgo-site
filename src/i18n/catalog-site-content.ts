@@ -2,6 +2,13 @@ import type { Language } from './locales';
 
 // Shared content uses the same translation entry point as the existing catalogs.
 export const siteContentTranslations: Record<string, Record<Language, string>> = {
+  legal_brand_overview: {
+    EN: '{brand} is an online car rental booking platform operated by Easytrip Car Rental Limited (Hong Kong).',
+    ZH: '{brand} 是由 Easytrip Car Rental Limited（香港）營運的線上租車預訂平台。',
+    JA: '{brand} は、Easytrip Car Rental Limited（香港）が運営するレンタカー予約サイトです。',
+    ES: '{brand} es una plataforma de reservas de coches de alquiler en línea operada por Easytrip Car Rental Limited (Hong Kong).',
+    KO: '{brand}는 Easytrip Car Rental Limited(홍콩)가 운영하는 온라인 렌터카 예약 플랫폼입니다.',
+  },
   locator_destination_title: {
     EN: 'Choose a country / region or city',
     ZH: '選擇國家／地區或城市',
@@ -939,6 +946,62 @@ export const siteContentTranslations: Record<string, Record<Language, string>> =
     JA: 'お問い合わせ方法',
     ES: 'Cómo obtener ayuda',
     KO: '도움받는 방법',
+  },
+  help_center_practical_guides: {
+    EN: 'Practical guides',
+    ZH: '實用自駕指南',
+    JA: 'お役立ちガイド',
+    ES: 'Guías prácticas',
+    KO: '실용 가이드',
+  },
+  help_center_rental_flow_title: {
+    EN: 'Complete rental flow guide',
+    ZH: '租車使用全流程指南',
+    JA: 'レンタカーご利用の流れ',
+    ES: 'Proceso completo de alquiler',
+    KO: '렌터카 이용 전체 절차 안내',
+  },
+  help_center_rental_flow_desc: {
+    EN: 'Documents, pick-up inspection, tolls & return',
+    ZH: '證件準備、門市取還與加油結算 5 步驟',
+    JA: '書類準備から受取・返却までの5ステップ',
+    ES: 'Documentos, recogida, peajes y devolución',
+    KO: '서류 준비부터 픽업·반납까지 5단계 안내',
+  },
+  help_center_driving_guides_title: {
+    EN: 'Traffic signs & driving rules',
+    ZH: '各市場交通標誌與自駕交規',
+    JA: '渡航先別 交通標識・運転ルール',
+    ES: 'Señales y normas de tráfico',
+    KO: '국가별 교통 표지판 및 운전 규칙',
+  },
+  help_center_driving_guides_desc: {
+    EN: 'Japan, Taiwan, Thailand & South Korea',
+    ZH: '日本、台灣、泰國、韓國路牌圖鑑與規則',
+    JA: '日本・台湾・タイ・韓国の標識とルール',
+    ES: 'Japón, Taiwán, Tailandia y Corea del Sur',
+    KO: '일본, 대만, 태국, 한국 도로 표지판 및 규칙',
+  },
+  help_center_refueling_title: {
+    EN: 'Refueling in Japan (step-by-step)',
+    ZH: '日本自助與人工加油圖解',
+    JA: '日本での給油手順ガイド',
+    ES: 'Repostar en Japón paso a paso',
+    KO: '일본 주유소 이용 그림 가이드',
+  },
+  help_center_refueling_desc: {
+    EN: 'Nozzle colours, kiosk payment, phrases & receipt',
+    ZH: '油槍顏色與日文對照、自助機台付款及加滿還車',
+    JA: 'ノズル色と油種、セルフ端末、フルサービス注文',
+    ES: 'Colores de boquereles, pago en autoservicio y recibo',
+    KO: '주유건 색상·표기 대조, 셀프 결제 및 영수증 안내',
+  },
+  help_center_guides_results: {
+    EN: 'Practical guides & traffic signs',
+    ZH: '實用指南與交通標誌',
+    JA: 'お役立ちガイド・標識',
+    ES: 'Guías prácticas y señales',
+    KO: '실용 가이드 및 표지판',
   },
   bv_deposit_summary: {
     EN: 'Refundable deposit at pick-up: {amount} (credit card hold).',

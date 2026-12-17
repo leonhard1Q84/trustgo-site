@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -26,7 +27,9 @@ import {
   type HelpFaqTopicId,
 } from '../domain/helpFaq';
 import type { RouteLanguage } from '@/i18n/locales';
+import { cn } from '@/shared/ui/utils';
 import HelpAnswerRenderer from './HelpAnswerRenderer';
+import FuelGuideGraphic from './FuelGuideGraphic';
 
 const container = 'mx-auto w-full max-w-default px-4 md:px-8 lg:px-10';
 
@@ -218,18 +221,50 @@ export default function HelpTopicDetailView({
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-control bg-muted text-caption font-semibold text-foreground-secondary mt-0.5 select-none">
                     {String(index + 1).padStart(2, '0')}
                   </span>
-                  <h2 className="text-title font-semibold text-foreground lg:text-h3">
+                  <h2
+                    id={question.id === 'how-to-make-reservation' ? 'how-to-book' : undefined}
+                    className="scroll-mt-24 text-title font-semibold text-foreground lg:text-h3"
+                  >
                     {question.question}
                   </h2>
                 </div>
 
                 {/* Answer Content */}
-                <div className="mt-3 pl-0 sm:pl-9">
-                  <HelpAnswerRenderer
-                    answer={question.answer}
-                    referenceLinks={question.referenceLinks}
-                    externalLinks={question.externalLinks}
-                  />
+                <div
+                  className={cn(
+                    'mt-3 pl-0 sm:pl-9',
+                    question.illustration && 'grid gap-5 lg:grid-cols-12 lg:items-start lg:gap-6'
+                  )}
+                >
+                  <div className={cn(question.illustration && 'lg:col-span-6')}>
+                    <HelpAnswerRenderer
+                      answer={question.answer}
+                      referenceLinks={question.referenceLinks}
+                      externalLinks={question.externalLinks}
+                    />
+                  </div>
+                  {question.illustration && (
+                    <div className="order-first overflow-hidden rounded-card border border-border bg-muted lg:order-last lg:col-span-6">
+                      {question.illustration.kind === 'fuel-diagram' ? (
+                        <FuelGuideGraphic
+                          diagram={question.illustration.diagram}
+                          lang={lang}
+                          label={question.illustration.alt}
+                          className="w-full h-auto block"
+                        />
+                      ) : (
+                        <div className="relative aspect-4/3">
+                          <Image
+                            src={question.illustration.src}
+                            alt={question.illustration.alt}
+                            fill
+                            sizes="(min-width: 1024px) 420px, 100vw"
+                            className="object-cover"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </article>
             ))}

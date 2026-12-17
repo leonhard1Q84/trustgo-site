@@ -30,10 +30,12 @@ TrustGo 的布局强调充足留白与清晰结构，实现"轻盈、舒展"的�
 | 容器 | 最大宽度 | 适用页面 |
 | --- | --- | --- |
 | `Container/Wide` | 1440px | 搜索结果（含地图）、门店列表（含地图） |
-| `Container/Default` | 1200px | 首页、车辆详情、驾驶人信息、结算、订单详情、内容页 |
+| `Container/Default` | 1200px | 首页、车辆详情、驾驶人信息、结算、订单详情、内容页（含带目录的法律政策页） |
 | `Container/Header` | 1600px | 全局 Header；独立于正文容器，沿用各端页边距 |
-| `Container/Narrow` | 720px | 帮助文章、政策条款、加盟表单 |
+| `Container/Narrow` | 720px | 帮助文章、加盟表单 |
 | `Container/Form` | 440px | 访客查单、登录、注册 |
+
+法律政策页将目录与正文放在同一默认容器中，正文独立使用 `max-w-reading` 控制行长。
 
 ## 3. 页面布局模板
 

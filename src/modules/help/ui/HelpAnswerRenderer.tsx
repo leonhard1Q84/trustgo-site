@@ -64,9 +64,11 @@ function parseMarkdownInline(text: string, query?: string): React.ReactNode {
             <a
               key={idx}
               href={url}
-              className="font-semibold text-primary hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 underline transition-colors inline-flex items-center gap-0.5"
+              target={url.startsWith('https://') ? '_blank' : undefined}
+              rel={url.startsWith('https://') ? 'noopener noreferrer' : undefined}
+              className="font-semibold text-primary hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 underline transition-colors"
             >
-              {label}
+              {renderSearchHighlight(label, query)}
             </a>
           );
         }
@@ -80,7 +82,7 @@ function parseMarkdownInline(text: string, query?: string): React.ReactNode {
  * Formats a single line of text, automatically bolding key prefixes (e.g., "Japan (JP):")
  */
 function formatLineContent(line: string, query?: string): React.ReactNode {
-  const colonMatch = line.match(/^([^:：\n]{2,32}[:：])\s*(.*)$/);
+  const colonMatch = line.match(/^([^:：\n\[]{2,32}[:：])\s*(.*)$/);
   if (colonMatch) {
     const prefix = colonMatch[1];
     const rest = colonMatch[2];
@@ -103,12 +105,22 @@ export default function HelpAnswerRenderer({
   referenceLinks = [],
   externalLinks = [],
 }: HelpAnswerRendererProps) {
-  const paragraphs = Array.isArray(answer) ? answer : [answer];
+  const paragraphs = (Array.isArray(answer) ? answer : [answer]).flatMap((part) => part.split(/\n\s*\n/));
 
   return (
     <div className="max-w-reading space-y-3 text-body">
       {paragraphs.map((paragraph, pIdx) => {
         const rawLines = paragraph.split('\n');
+        if (rawLines.every((line) => /^\d+\.\s+/.test(line))) {
+          return (
+            <ol key={pIdx} className="list-decimal space-y-2 ps-5 text-foreground-secondary">
+              {rawLines.map((line, index) => (
+                <li key={index}>{formatLineContent(line.replace(/^\d+\.\s+/, ''), searchQuery)}</li>
+              ))}
+            </ol>
+          );
+        }
+
 
         return (
           <div key={pIdx} className="space-y-1">

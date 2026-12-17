@@ -1,11 +1,23 @@
-import type {HelpFaqLinkTarget, HelpFaqQuestionDefinition, LocaleText} from './types';
+import type {
+  HelpFaqLinkTarget,
+  HelpFaqQuestionDefinition,
+  HelpFaqReferenceLinkDefinition,
+  LocaleText,
+} from './types';
 
 const text = (en: string, zh: string, ja: string, es: string, ko: string): LocaleText => ({en, zh, ja, es, ko});
-const question = (id: string, links: HelpFaqLinkTarget[], prompt: LocaleText, answer: LocaleText): HelpFaqQuestionDefinition => ({
+const question = (
+  id: string,
+  links: HelpFaqLinkTarget[],
+  prompt: LocaleText,
+  answer: LocaleText,
+  referenceLinks?: HelpFaqReferenceLinkDefinition[],
+): HelpFaqQuestionDefinition => ({
   id,
   question: prompt,
   answer,
   relatedLinks: links,
+  referenceLinks,
 });
 
 export const reservationDocumentQuestions: HelpFaqQuestionDefinition[] = [
@@ -92,12 +104,24 @@ export const duringRentalSupplementQuestions: HelpFaqQuestionDefinition[] = [
     ['support'],
     text('Which type of fuel should I use?', '車輛應該加哪種燃油？', 'どの種類の燃料を給油すればよいですか？', '¿Qué tipo de combustible debo utilizar?', '어떤 종류의 연료를 주유해야 하나요?'),
     text(
-      'Use only the fuel type stated in the rental agreement, inside the fuel flap, in the vehicle instructions or on the key tag. Do not guess from the vehicle’s appearance, price or experience with another vehicle. If you cannot confirm the correct fuel, contact the branch or roadside assistance before refuelling. Using the wrong fuel may cause vehicle damage and towing or cleaning charges, and may not be covered by protection.',
-      '請嚴格按照租賃協議、油箱蓋內側、車輛說明或車匙標籤所列的燃油類型加油。不要根據車輛外觀、價格或其他車輛的經驗猜測；如無法確認，請在加油前聯絡門店或道路救援。錯誤燃油可能導致車輛損壞、拖車和清洗費用，且不一定受保障覆蓋。',
-      '貸渡契約、給油口の内側、車両の案内、またはキータグに記載された燃料のみを使用してください。車の外観、価格、別の車の経験から推測しないでください。確認できない場合は、給油前に店舗またはロードサービスへ連絡してください。誤給油は車両の損傷、搬送・洗浄費用につながり、補償の対象外となる場合があります。',
-      'Utiliza únicamente el combustible indicado en el contrato, dentro de la tapa del depósito, en las instrucciones del vehículo o en la etiqueta de la llave. No lo deduzcas por el aspecto, precio o experiencia con otro vehículo. Si no puedes confirmarlo, contacta con la oficina o asistencia antes de repostar. Un combustible incorrecto puede causar daños y gastos de remolque o limpieza que quizá no estén cubiertos.',
-      '대여 계약, 주유구 덮개 안쪽, 차량 안내문 또는 키 태그에 표시된 연료만 사용하세요. 차량 외관, 가격이나 다른 차량 경험으로 추측하지 마세요. 확인할 수 없다면 주유 전에 지점 또는 긴급출동에 문의하세요. 잘못된 연료는 차량 손상, 견인 및 세척 비용을 발생시킬 수 있으며 보장 대상이 아닐 수 있습니다.',
+      'Use only the fuel type stated in the rental agreement, inside the fuel flap, in the vehicle instructions or on the key tag. Do not guess from the vehicle’s appearance, price or experience with another vehicle. If you cannot confirm the correct fuel, contact the branch or roadside assistance before refuelling. Using the wrong fuel may cause vehicle damage and towing or cleaning charges, and may not be covered by protection. In Japan, pump nozzles are usually colour-coded: red for regular, yellow for high-octane and green for diesel. Use the colours as a reminder only and always match the label.',
+      '請嚴格按照租賃協議、油箱蓋內側、車輛說明或車匙標籤所列的燃油類型加油。不要根據車輛外觀、價格或其他車輛的經驗猜測；如無法確認，請在加油前聯絡門店或道路救援。錯誤燃油可能導致車輛損壞、拖車和清洗費用，且不一定受保障覆蓋。日本油站的油槍通常以顏色區分：紅色為一般汽油、黃色為高級汽油、綠色為柴油；顏色只作提醒，請以標示為準。',
+      '貸渡契約、給油口の内側、車両の案内、またはキータグに記載された燃料のみを使用してください。車の外観、価格、別の車の経験から推測しないでください。確認できない場合は、給油前に店舗またはロードサービスへ連絡してください。誤給油は車両の損傷、搬送・洗浄費用につながり、補償の対象外となる場合があります。日本の給油所では、一般的にノズルが色分けされています（赤：レギュラー、黄：ハイオク、緑：軽油）。色は目安とし、必ず表示を確認してください。',
+      'Utiliza únicamente el combustible indicado en el contrato, dentro de la tapa del depósito, en las instrucciones del vehículo o en la etiqueta de la llave. No lo deduzcas por el aspecto, precio o experiencia con otro vehículo. Si no puedes confirmarlo, contacta con la oficina o asistencia antes de repostar. Un combustible incorrecto puede causar daños y gastos de remolque o limpieza que quizá no estén cubiertos. En Japón, los boquereles suelen ir por colores: rojo para gasolina normal, amarillo para alto octanaje y verde para diésel. Usa el color solo como referencia y compruébalo siempre con la etiqueta.',
+      '대여 계약, 주유구 덮개 안쪽, 차량 안내문 또는 키 태그에 표시된 연료만 사용하세요. 차량 외관, 가격이나 다른 차량 경험으로 추측하지 마세요. 확인할 수 없다면 주유 전에 지점 또는 긴급출동에 문의하세요. 잘못된 연료는 차량 손상, 견인 및 세척 비용을 발생시킬 수 있으며 보장 대상이 아닐 수 있습니다. 일본 주유소는 보통 주유건을 색으로 구분합니다(빨강: 일반 휘발유, 노랑: 고급 휘발유, 초록: 경유). 색은 참고용이니 반드시 표시를 확인하세요.',
     ),
+    [
+      {
+        href: '/{lang}/help/refueling',
+        label: text(
+          'Japan refueling step-by-step guide',
+          '查看日本自助與人工加油圖解指南',
+          '日本での給油手順ガイド（図解）を見る',
+          'Ver guía visual para repostar en Japón',
+          '일본 주유소 이용 단계별 가이드 보기',
+        ),
+      },
+    ],
   ),
   question(
     'wrong-fuel',

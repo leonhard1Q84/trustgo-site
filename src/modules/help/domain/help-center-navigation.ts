@@ -48,6 +48,7 @@ export function getHelpCenterNavigation(lang: RouteLanguage) {
       managing('what-is-no-show'),
     ],
     pickup: [
+      { title: t('help_center_rental_flow_title'), href: `/${lang}/help/rental-flow` },
       pickup('how-to-find-pickup-location'),
       pickup('rental-day-requirements'),
       pickup('branch-opening-hours'),
@@ -58,6 +59,8 @@ export function getHelpCenterNavigation(lang: RouteLanguage) {
       topic('driver-requirements'),
     ],
     during: [
+      { title: t('help_center_driving_guides_title'), href: `/${lang}/help/driving-guides` },
+      { title: t('help_center_refueling_title'), href: `/${lang}/help/refueling` },
       topic('during-your-rental'),
       during('roadside-assistance-services'),
       during('vehicle-breakdown-or-starting-failure'),
@@ -68,6 +71,7 @@ export function getHelpCenterNavigation(lang: RouteLanguage) {
       topic('protection-and-liability'),
     ],
     return: [
+      { title: t('help_center_refueling_title'), href: `/${lang}/help/refueling` },
       topic('pickup-and-return'),
       pickup('late-return-rules'),
       pickup('outside-business-hours'),

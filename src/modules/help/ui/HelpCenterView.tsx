@@ -1,5 +1,7 @@
 'use client';
 
+import { answerPlainText } from '../domain/helpFaqData/types';
+
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { GuestBookingLink } from '@/modules/booking-management/public-api';
@@ -24,11 +26,13 @@ import { Button } from '@/shared/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { useMediaQuery } from '@/shared/ui/use-media-query';
 import { getHelpFaq, getHelpFaqTopicList } from '../domain/helpFaq';
+import { getGuideSearchEntries } from '../domain/guides/guideSearch';
 import {
   getHelpCenterNavigation,
   type HelpCenterCategoryId,
 } from '../domain/help-center-navigation';
 import HelpAnswerRenderer from './HelpAnswerRenderer';
+import PracticalGuidesSection from './PracticalGuidesSection';
 
 const categoryIcons: Record<HelpCenterCategoryId, LucideIcon> = {
   making: CalendarPlus,
@@ -46,6 +50,7 @@ export default function HelpCenterView({ lang }: { lang: RouteLanguage }) {
   const t = (key: string) => getTranslation(key, lang);
   const faq = getHelpFaq(lang);
   const topics = useMemo(() => getHelpFaqTopicList(lang), [lang]);
+  const guideEntries = useMemo(() => getGuideSearchEntries(lang), [lang]);
   const categories = useMemo(() => getHelpCenterNavigation(lang), [lang]);
   const [category, setCategory] = useState<string>('making');
   const [searchInput, setSearchInput] = useState('');
@@ -63,7 +68,7 @@ export default function HelpCenterView({ lang }: { lang: RouteLanguage }) {
     ? topics.flatMap((topic) =>
         topic.questions
           .filter((question) => {
-            const haystack = [topic.title, ...topic.keywords, question.question, ...question.answer]
+            const haystack = [topic.title, ...topic.keywords, question.question, answerPlainText(question.answer)]
               .join(' ')
               .normalize('NFKC')
               .toLocaleLowerCase(lang);
@@ -72,6 +77,22 @@ export default function HelpCenterView({ lang }: { lang: RouteLanguage }) {
           .map((question) => ({ topic, question }))
       )
     : [];
+  const guideResults = terms.length
+    ? guideEntries.filter((entry) => {
+        const haystack = [
+          entry.categoryLabel,
+          entry.title,
+          entry.excerpt,
+          entry.localBadge ?? '',
+          ...entry.keywords,
+        ]
+          .join(' ')
+          .normalize('NFKC')
+          .toLocaleLowerCase(lang);
+        return terms.every((term) => haystack.includes(term));
+      })
+    : [];
+  const totalResultsCount = results.length + guideResults.length;
   const isSearching = terms.length > 0;
   const clearSearch = () => {
     setSearchInput('');
@@ -179,7 +200,7 @@ export default function HelpCenterView({ lang }: { lang: RouteLanguage }) {
               >
                 {t('help_center_results').replace(
                   '{count}',
-                  new Intl.NumberFormat(lang).format(results.length)
+                  new Intl.NumberFormat(lang).format(totalResultsCount)
                 )}
               </h2>
               <Button
@@ -190,38 +211,83 @@ export default function HelpCenterView({ lang }: { lang: RouteLanguage }) {
                 {t('help_center_browse')}
               </Button>
             </div>
-            {results.length ? (
-              <div className="divide-y divide-border">
-                {results.map(({ topic, question }) => (
-                  <details key={`${topic.id}-${question.id}`} className="group py-1">
-                    <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-control py-4 hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
-                      <span className="min-w-0">
-                        <span className="mb-1 block text-caption text-muted-foreground">
-                          {topic.title}
-                        </span>
-                        <span className="text-title font-semibold">{question.question}</span>
-                      </span>
-                      <ChevronDown
-                        className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180"
-                        aria-hidden="true"
-                      />
-                    </summary>
-                    <div className="pb-6">
-                      <HelpAnswerRenderer
-                        answer={question.answer}
-                        referenceLinks={question.referenceLinks}
-                        externalLinks={question.externalLinks}
-                      />
-                      <Link
-                        href={`/${lang}/help/faq/${topic.id}#${question.id}`}
-                        className={`${textLink} mt-3`}
-                      >
-                        {faq.copy.viewTopic}
-                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </details>
-                ))}
+            {totalResultsCount ? (
+              <div className="space-y-8">
+                {guideResults.length > 0 && (
+                  <div>
+                    <h3 className="mb-3 text-caption font-semibold text-muted-foreground">
+                      {t('help_center_guides_results')}
+                    </h3>
+                    <ul className="grid gap-3 md:grid-cols-2">
+                      {guideResults.map((entry) => (
+                        <li key={entry.id} className="min-w-0">
+                          <Link
+                            href={entry.href}
+                            className="group flex h-full items-start justify-between gap-3 rounded-card border border-border bg-background p-4 transition-colors hover:border-border-strong hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-caption text-muted-foreground">
+                                  {entry.categoryLabel}
+                                </span>
+                                {entry.localBadge && (
+                                  <span className="rounded-tag bg-muted px-2 py-0.5 text-caption font-medium text-foreground-secondary">
+                                    {entry.localBadge}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 text-title font-semibold text-foreground group-hover:underline underline-offset-4">
+                                {entry.title}
+                              </p>
+                              <p className="mt-1 line-clamp-2 text-body text-foreground-secondary">
+                                {entry.excerpt}
+                              </p>
+                            </div>
+                            <ChevronRight
+                              className="mt-1 h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {results.length > 0 && (
+                  <div className="divide-y divide-border">
+                    {results.map(({ topic, question }) => (
+                      <details key={`${topic.id}-${question.id}`} className="group py-1">
+                        <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-control py-4 hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
+                          <span className="min-w-0">
+                            <span className="mb-1 block text-caption text-muted-foreground">
+                              {topic.title}
+                            </span>
+                            <span className="text-title font-semibold">{question.question}</span>
+                          </span>
+                          <ChevronDown
+                            className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180"
+                            aria-hidden="true"
+                          />
+                        </summary>
+                        <div className="pb-6">
+                          <HelpAnswerRenderer
+                            answer={question.answer}
+                            referenceLinks={question.referenceLinks}
+                            externalLinks={question.externalLinks}
+                          />
+                          <Link
+                            href={`/${lang}/help/faq/${topic.id}#${question.id}`}
+                            className={`${textLink} mt-3`}
+                          >
+                            {faq.copy.viewTopic}
+                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="py-12 text-center">
@@ -267,24 +333,30 @@ export default function HelpCenterView({ lang }: { lang: RouteLanguage }) {
               orientation={isDesktop ? 'vertical' : 'horizontal'}
               className="grid min-w-0 gap-6 lg:grid-cols-12 lg:gap-12"
             >
-              <TabsList
-                aria-label={faq.copy.browseTitle}
-                className="flex min-w-0 gap-2 overflow-x-auto p-1 lg:col-span-4 lg:flex-col lg:gap-1 lg:overflow-visible"
-              >
-                {categories.map((item) => {
-                  const Icon = categoryIcons[item.id];
-                  return (
-                    <TabsTrigger
-                      key={item.id}
-                      value={item.id}
-                      className="flex min-h-12 shrink-0 cursor-pointer items-center gap-3 rounded-control border-b-2 border-transparent px-4 py-3 text-left text-body font-medium text-foreground-secondary transition-colors hover:bg-muted hover:text-foreground active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=active]:border-foreground data-[state=active]:font-semibold data-[state=active]:text-foreground lg:w-full lg:shrink lg:rounded-control lg:border-b-0 lg:data-[state=active]:border-transparent lg:text-title lg:data-[state=active]:bg-muted lg:data-[state=active]:text-foreground"
-                    >
-                      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                      <span className="whitespace-nowrap lg:whitespace-normal">{item.title}</span>
-                    </TabsTrigger>
-                  );
-                })}
-              </TabsList>
+              <div className="min-w-0 lg:col-span-4">
+                <TabsList
+                  aria-label={faq.copy.browseTitle}
+                  className="flex min-w-0 gap-2 overflow-x-auto p-1 lg:flex-col lg:gap-1 lg:overflow-visible"
+                >
+                  {categories.map((item) => {
+                    const Icon = categoryIcons[item.id];
+                    return (
+                      <TabsTrigger
+                        key={item.id}
+                        value={item.id}
+                        className="flex min-h-12 shrink-0 cursor-pointer items-center gap-3 rounded-control border-b-2 border-transparent px-4 py-3 text-left text-body font-medium text-foreground-secondary transition-colors hover:bg-muted hover:text-foreground active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=active]:border-foreground data-[state=active]:font-semibold data-[state=active]:text-foreground lg:w-full lg:shrink lg:rounded-control lg:border-b-0 lg:data-[state=active]:border-transparent lg:text-title lg:data-[state=active]:bg-muted lg:data-[state=active]:text-foreground"
+                      >
+                        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                        <span className="whitespace-nowrap lg:whitespace-normal">{item.title}</span>
+                      </TabsTrigger>
+                    );
+                  })}
+                </TabsList>
+
+                <div className="mt-6 hidden border-t border-border pt-6 lg:block">
+                  <PracticalGuidesSection lang={lang} layout="sidebar" />
+                </div>
+              </div>
               {categories.map((item) => (
                 <TabsContent
                   key={item.id}
@@ -315,6 +387,10 @@ export default function HelpCenterView({ lang }: { lang: RouteLanguage }) {
                 </TabsContent>
               ))}
             </Tabs>
+
+            <div className="mt-8 border-t border-border pt-8 lg:hidden">
+              <PracticalGuidesSection lang={lang} layout="stacked" />
+            </div>
           </section>
         )}
       </div>

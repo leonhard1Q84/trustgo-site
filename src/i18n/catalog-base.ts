@@ -761,7 +761,7 @@ export const translations: Translations = {
     EN: 'How TrustGo protects personal data, driver identification documents, and booking records.',
     ZH: 'TrustGo 遵循最小必要原則保護您的個人身份、駕駛證件與訂單隱私數據。',
   },
-  slug_cookies_title: { EN: 'Cookie Policy', ZH: 'Cookie 與追蹤政策' },
+  slug_cookies_title: { EN: 'Cookie Policy', ZH: 'Cookie 政策' },
   slug_cookies_desc: {
     EN: 'Details on how functional and session cookies are utilized to preserve your rental choices.',
     ZH: '說明我們如何使用功能性 Cookie 保存您的語言偏好與搜索行程上下文。',

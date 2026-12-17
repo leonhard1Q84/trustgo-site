@@ -23,12 +23,9 @@ const question = (
   referenceLinks,
 });
 
-const otaBookingLinks: HelpFaqExternalLinkDefinition[] = [
-  {
-    href: 'https://www.trip.com/carhire/supplier/trustgo-sd15794/',
-    label: text('TrustGo on Trip.com', 'Trip.com 上的 TrustGo', 'Trip.comのTrustGo', 'TrustGo en Trip.com', 'Trip.com의 TrustGo'),
-  },
-];
+const tripSupplierPath = '/carhire/supplier/trustgo-sd15794/';
+const tripSupplier = `https://www.trip.com${tripSupplierPath}`;
+const tripSupplierJa = `https://jp.trip.com${tripSupplierPath}`;
 
 export const rentalRequirementsQuestions: HelpFaqQuestionDefinition[] = [
   question(
@@ -121,15 +118,40 @@ export const reservationQuestions: HelpFaqQuestionDefinition[] = [
   question(
     'how-to-make-reservation',
     ['rent'],
-    text('How can I make a reservation?', '如何預訂？', '予約はどうすればできますか？', '¿Cómo hago una reserva?', '예약은 어떻게 하나요?'),
     text(
-      'Book through the TrustGo website or visit the TrustGo page on Trip.com to choose a vehicle and complete your reservation.',
-      '可透過 TrustGo 官網預訂，或前往 Trip.com 的 TrustGo 頁面選擇車輛並完成預訂。',
-      'TrustGo公式サイト、またはTrip.comのTrustGoページから車両を選んで予約できます。',
-      'Reserva en la web de TrustGo o visita la página de TrustGo en Trip.com para elegir un vehículo y completar tu reserva.',
-      'TrustGo 공식 웹사이트 또는 Trip.com의 TrustGo 페이지에서 차량을 선택하고 예약할 수 있습니다.',
+      'How do I book a rental car with TrustGo?',
+      '如何預訂 TrustGo 租車？',
+      'TrustGoのレンタカーはどうやって予約できますか？',
+      '¿Cómo reservo un coche de alquiler con TrustGo?',
+      'TrustGo 렌터카는 어떻게 예약하나요?',
     ),
-    otaBookingLinks,
+    text(
+      `1. On the TrustGo website, enter your pick-up and drop-off locations, dates and times, and the main driver’s age to [search for available cars](/en#rental-search).
+2. Choose a rental option and check the total price, coverage and cancellation policy.
+3. Enter the driver’s details and contact information, then follow the instructions for your chosen option. Once your booking is confirmed, you’ll find your confirmation code and pick-up details on the confirmation page.
+
+You can also [view TrustGo rental options on Trip.com](${tripSupplier}).`,
+      `1. 在 TrustGo 官網選擇取車與還車地點、日期及時間，填寫主駕駛人年齡，即可[搜尋可租車輛](/zh#rental-search)。
+2. 選擇適合的車輛方案，查看總費用、保障內容及取消政策。
+3. 填寫駕駛人及聯絡資料，依所選方案完成預訂。預訂成功後，你可以在確認頁面查看預訂確認號與取車資訊。
+
+你也可以在 [Trip.com 查看 TrustGo 租車方案](${tripSupplier})。`,
+      `1. TrustGo公式サイトで出発・返却場所と日時、主に運転する方の年齢を入力し、[予約できる車を検索します](/ja#rental-search)。
+2. 希望のプランを選び、料金総額、補償内容、キャンセル規定を確認します。
+3. 運転者情報と連絡先を入力し、プランに沿って予約を完了します。予約が確定すると、確認画面で予約確認番号と受け取りに関する案内を確認できます。
+
+[Trip.comでもTrustGoのレンタカープランを確認できます](${tripSupplierJa})。`,
+      `1. En la web de TrustGo, indica los lugares, las fechas y las horas de recogida y devolución, además de la edad del conductor principal, para [buscar coches disponibles](/es#rental-search).
+2. Elige una opción de alquiler y revisa el precio total, la cobertura y la política de cancelación.
+3. Introduce los datos del conductor y de contacto, y sigue las indicaciones para completar la reserva. Una vez confirmada, verás el código de confirmación y los datos de recogida en la página de confirmación.
+
+También puedes [ver las opciones de alquiler de TrustGo en Trip.com](${tripSupplier}).`,
+      `1. TrustGo 공식 웹사이트에서 인수·반납 장소와 일시, 주 운전자의 나이를 입력한 후 [예약 가능한 차량을 검색하세요](/ko#rental-search).
+2. 원하는 대여 상품을 선택하고 총요금, 보장 내용, 취소 정책을 확인하세요.
+3. 운전자 정보와 연락처를 입력하고 선택한 상품의 안내에 따라 예약을 완료하세요. 예약이 확정되면 확인 화면에서 예약 확인 번호와 차량 인수 정보를 확인할 수 있습니다.
+
+[Trip.com에서도 TrustGo 렌터카 상품을 확인할 수 있습니다](${tripSupplier}).`,
+    ),
   ),
   question(
     'view-change-cancel-reservation',
@@ -507,6 +529,19 @@ export const duringAndAfterUseQuestions: HelpFaqQuestionDefinition[] = [
       'Sigue la política de combustible indicada en los detalles del vehículo, la confirmación o el contrato. Si tu reserva es lleno-lleno, reposta hasta el nivel exigido antes de devolver y guarda el recibo o una foto del indicador. Entregar por debajo del nivel acordado puede generar el cobro del combustible y una tasa de repostaje superior al precio de la estación. No te bases solo en otra reserva o experiencia anterior.',
       '차량 상세, 예약 확인 또는 대여 계약에 표시된 연료 정책을 따르세요. 가득 주유 후 반납 조건이면 반납 전에 요구 수준까지 주유하고 영수증이나 연료 게이지 사진을 보관하세요. 약정 수준보다 적게 반납하면 연료 차액과 주유 서비스 요금이 부과되어 일반 주유소 가격보다 높을 수 있습니다. 다른 예약이나 과거 대여 경험만으로 판단하지 말고 이번 예약 조건을 확인하세요.'
     ),
+    undefined,
+    [
+      {
+        href: '/{lang}/help/refueling',
+        label: text(
+          'Japan refueling step-by-step guide',
+          '查看日本自助與人工加油圖解指南',
+          '日本での給油手順ガイド（図解）を見る',
+          'Ver guía visual para repostar en Japón',
+          '일본 주유소 이용 단계별 가이드 보기'
+        ),
+      },
+    ],
   ),
   question(
     'accident-procedure',

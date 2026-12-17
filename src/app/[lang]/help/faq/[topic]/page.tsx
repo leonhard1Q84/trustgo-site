@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import {
+  answerPlainText,
   HelpTopicDetailView,
   getHelpFaq,
   getHelpFaqTopic,
@@ -51,7 +52,7 @@ function getStructuredData(lang: RouteLanguage, topic: (typeof helpFaqTopicIds)[
       mainEntity: faqTopic.questions.map((question) => ({
         '@type': 'Question',
         name: question.question,
-        acceptedAnswer: { '@type': 'Answer', text: question.answer.join('\n\n') },
+        acceptedAnswer: { '@type': 'Answer', text: answerPlainText(question.answer) },
       })),
       mainEntityOfPage: { '@type': 'WebPage', '@id': url },
       dateModified: helpFaqLastReviewed,

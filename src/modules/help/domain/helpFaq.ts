@@ -18,6 +18,7 @@ import { vehicleEquipmentQuestions } from './helpFaqData/vehicleEquipmentQuestio
 import { protectionLiabilityQuestions } from './helpFaqData/protectionLiabilityQuestions';
 import { pickupReturnQuestions } from './helpFaqData/pickupReturnQuestions';
 import { duringRentalSupportQuestions } from './helpFaqData/duringRentalSupportQuestions';
+import { helpFaqIllustrations } from './helpFaqData/illustrations';
 import {
   localizeQuestions,
   type HelpFaqLinkTarget,
@@ -568,7 +569,7 @@ function buildTopic(definition: TopicDefinition, lang: RouteLanguage): HelpFaqTo
     shortTitle: definition.title[lang],
     description: definition.description[lang],
     keywords: definition.keywords[lang],
-    questions: localizeQuestions(definition.questions, lang),
+    questions: localizeQuestions(definition.questions, lang, helpFaqIllustrations),
   };
 }
 

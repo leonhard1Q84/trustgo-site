@@ -5,7 +5,7 @@ import { routeLanguages, isRouteLanguage, htmlLangMap } from '@/i18n/locales';
 import { getTranslation } from '@/i18n/translation';
 import { buildPageMetadata } from '@/lib/seo';
 import { FloatingContactWidget } from '@/modules/franchise/public-api';
-import { AboutContent } from '@/modules/site-content/public-api';
+import { AboutContent, LegalDocumentView } from '@/modules/site-content/public-api';
 import { InformationPage } from '@/shared/ui/information-page';
 import { InformationContactLinks } from '@/shared/ui/information-contact-links';
 import { StructuredData } from '@/shared/ui/structured-data';
@@ -53,10 +53,12 @@ export async function generateMetadata({
   const title = getTranslation(config.titleKey, lang);
   const desc = getTranslation(config.descKey, lang);
 
-  if (slug === 'about') {
+  const isLegalDoc = slug === 'privacy' || slug === 'terms' || slug === 'cookies';
+
+  if (slug === 'about' || isLegalDoc) {
     return buildPageMetadata({
       lang,
-      path: 'about',
+      path: slug,
       title: `${title} | TrustGo`,
       description: desc,
     });
@@ -96,11 +98,13 @@ export default async function StaticInfoPage({
   const t = (k: string) => getTranslation(k, lang);
   const config = SLUG_KEY_MAP[slug];
 
+  const isLegalDoc = slug === 'privacy' || slug === 'terms' || slug === 'cookies';
+
   const metadata =
-    slug === 'about'
+    slug === 'about' || isLegalDoc
       ? buildPageMetadata({
           lang,
-          path: 'about',
+          path: slug,
           title: `${t(config.titleKey)} | TrustGo`,
           description: t(config.descKey),
         })
@@ -112,12 +116,17 @@ export default async function StaticInfoPage({
         <StructuredData
           data={{
             '@context': 'https://schema.org',
-            '@type': 'AboutPage',
+            '@type': slug === 'about' ? 'AboutPage' : 'WebPage',
             name: t(config.titleKey),
             description: t(config.descKey),
             url: String(metadata.alternates?.canonical),
             inLanguage: htmlLangMap[lang],
-            about: { '@type': 'Organization', name: 'TrustGo' },
+            ...(isLegalDoc
+              ? {
+                  dateModified: '2026-12-17',
+                  publisher: { '@type': 'Organization', name: 'Easytrip Car Rental Limited' },
+                }
+              : { about: { '@type': 'Organization', name: 'TrustGo' } }),
           }}
         />
       )}
@@ -126,6 +135,8 @@ export default async function StaticInfoPage({
           <AboutContent lang={lang} />
           <FloatingContactWidget lang={lang} />
         </>
+      ) : isLegalDoc ? (
+        <LegalDocumentView docType={slug} lang={lang} />
       ) : (
         <InformationPage title={t(config.titleKey)} description={t(config.descKey)}>
           <p>{t('slug_content_updating')}</p>
