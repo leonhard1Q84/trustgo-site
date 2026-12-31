@@ -24,6 +24,13 @@ export function estimateCancellation(booking: BookingRecord, now = Date.now()): 
     : hours >= booking.vehicle.cancellationFreeHours ? 0 : hours >= 2 ? 0.5 : 1;
   const penaltyAmount = Math.round(paidAmount * fraction * 100) / 100;
   const refundAmount = Math.round((paidAmount - penaltyAmount) * 100) / 100;
-  return { paidAmount, penaltyAmount, refundAmount, currency: booking.pricing.currency,
-    version: [booking.confirmationCode, paidAmount, penaltyAmount, booking.pricing.currency].join(':') };
+  const storedCurrency = booking.pricing.currency;
+  return {
+    paidAmount,
+    penaltyAmount,
+    refundAmount,
+    // Legacy demo bookings store the USD display symbol. Intl requires a currency code.
+    currency: storedCurrency === '$' ? 'USD' : storedCurrency,
+    version: [booking.confirmationCode, paidAmount, penaltyAmount, storedCurrency].join(':'),
+  };
 }

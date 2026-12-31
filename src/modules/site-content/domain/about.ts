@@ -4,14 +4,25 @@ import { getTranslation } from '@/i18n/translation';
 export function getAboutSections(lang: RouteLanguage) {
   const t = (key: string) => getTranslation(key, lang);
   return [
-    { id: 'easy-booking', title: t('about_easy_title'), body: t('about_easy_body') },
+    {
+      id: 'easy-booking',
+      title: t('about_booking_title'),
+      body: t('about_easy_body'),
+      href: `/${lang}/car-rental`,
+    },
+    {
+      id: 'pickup-locations',
+      title: t('about_locations_title'),
+      body: t('about_locations_body'),
+      href: `/${lang}/locations`,
+    },
     {
       id: 'travel-with-confidence',
-      title: t('about_confidence_title'),
+      title: t('about_rental_info_title'),
       body: t('about_confidence_body'),
+      href: `/${lang}/help`,
     },
-    { id: 'freedom-to-explore', title: t('about_freedom_title'), body: t('about_freedom_body') },
-  ];
+  ] as const;
 }
 
 export function getAboutStandards(lang: RouteLanguage) {
@@ -21,8 +32,8 @@ export function getAboutStandards(lang: RouteLanguage) {
       id: 'price',
       title: t('about_price_title'),
       body: t('about_price_body'),
-      href: `/${lang}/car-rental`,
-      label: t('service_search'),
+      href: `/${lang}/help/faq/pricing-payment-and-deposit`,
+      label: t('about_price_cta'),
     },
     {
       id: 'pickup',

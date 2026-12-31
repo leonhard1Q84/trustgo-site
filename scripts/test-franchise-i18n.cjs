@@ -45,7 +45,6 @@ for (const lang of routeLanguages) {
   const form = renderToStaticMarkup(React.createElement(PartnershipForm, { lang }));
   for (const key of [
     'franchise_hero_desc',
-    'franchise_stat_regions',
     'franchise_ecosystem_title',
     'franchise_ecosystem_desc',
     'franchise_dashboard_channels',
@@ -55,10 +54,9 @@ for (const lang of routeLanguages) {
     'franchise_dashboard_sync_title',
     'franchise_dashboard_visual_caption',
     'franchise_bi_dimension_stores',
-    'franchise_why_channels_metric',
+    'franchise_why_channels_title',
     'franchise_faq_support_title',
     'franchise_core_hub',
-    'franchise_always_online',
   ]) {
     assert.ok(page.includes(escape(t(key, lang))), `${lang} page missing ${key}`);
   }
@@ -72,10 +70,10 @@ for (const lang of routeLanguages) {
   ]) {
     assert.ok(form.includes(escape(t(key, lang))), `${lang} form missing ${key}`);
   }
-  assert.ok(!page.includes('1,284'), `${lang} page should not present illustrative order counts as live metrics`);
+  assert.doesNotMatch(page, /1,284|2,000|50\+/, `${lang} page should omit unverified operating figures`);
   assert.doesNotMatch(page + form, /franchise_[a-z_0-9]+/);
   if (['en', 'es', 'ko'].includes(lang)) assert.doesNotMatch(page + form, /\p{Script=Han}/u);
-  console.log(`${lang}: localized page, form, number formatting and no unresolved keys passed`);
+  console.log(`${lang}: localized page and form passed`);
   if (process.argv.includes('--build')) {
     const built = fs.readFileSync(
       path.join(root, '.next/server/app', lang, 'franchise.html'),
