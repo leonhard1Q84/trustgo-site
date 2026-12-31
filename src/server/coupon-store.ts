@@ -1,16 +1,17 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { demoState } from './demo-state';
 import {
-  COUPON_CATALOG,
   findCouponByCode,
+  findCouponByRedemptionCode,
   getCouponById,
 } from '@/modules/coupon/domain/catalog';
 import {
   claimWindowOpen,
+  computeHoldingExpiryMs,
   couponStillUsable,
 } from '@/modules/coupon/domain/evaluation';
+import { isMemberRate, memberRateActive } from '@/modules/coupon/domain/member-rate';
 import type {
-  ClaimableEntry,
   Coupon,
   UserCoupon,
   WalletEntry,
@@ -19,14 +20,14 @@ import type { RentalAccess } from '@/integrations/fleetedge/local-rental-adapter
 import { localAdaptersEnabled } from './demo-mode';
 
 /**
- * Coupon data service: holdings, state machine, idempotent claim/redeem and
- * the session-level discount context (SPEC §3.8, §4.3, BR-008).
+ * Promotion code data service: redeemed holdings, state machine, idempotent redeem,
+ * and session-level discount selection. Member rates are never stored as holdings.
  * Browser code never touches this store directly — Route Handlers only.
  */
 
 interface CouponState {
   holdings: Map<string, UserCoupon>;
-  /** account:ID or session:ID → session-level discount context (BR-012). */
+  /** account:ID or guest:HASH → selected promotion code context (empty code = suppress auto-held). */
   sessionDiscounts: Map<string, { promotionCode: string; appliedAt: string; channel?: string; expires?: number }>;
   /** couponId → total issued holdings, enforcing `stock`. */
   claimTotals: Map<string, number>;
@@ -63,56 +64,44 @@ function holdingKey(accountId: string, couponId: string) {
   return `${accountId}:${couponId}`;
 }
 
-/** BR-010/状态机: refresh derived statuses before any read. */
 function refreshHoldings(now = Date.now()) {
   for (const holding of state.holdings.values()) {
     const coupon = getCouponById(holding.couponId);
     if (!coupon) continue;
     if (['used', 'in_use'].includes(holding.status)) continue;
     if (holding.expires !== undefined && holding.expires <= now) {
-      state.holdings.delete(holdingKey(holding.accountId, holding.couponId));
+      if (holding.accountId.startsWith('guest:')) {
+        state.holdings.delete(holdingKey(holding.accountId, holding.couponId));
+      } else {
+        holding.status = 'expired';
+        holding.invalidReason = 'window_closed';
+      }
     } else if (coupon.withdrawn) {
       holding.status = 'invalid';
       holding.invalidReason = 'withdrawn';
-    } else if (Date.parse(coupon.useByPickup.end) <= now) {
+    } else if (coupon.useByPickup.end && Date.parse(coupon.useByPickup.end) <= now) {
       holding.status = 'expired';
       holding.invalidReason = 'window_closed';
     }
   }
 }
 
-export function listWallet(accountId: string): { held: WalletEntry[]; claimable: ClaimableEntry[] } {
+export function listWallet(accountId: string): { held: WalletEntry[] } {
   assertEnabled();
   refreshHoldings();
   const held = [...state.holdings.values()]
     .filter((holding) => holding.accountId === accountId)
     .flatMap((holding) => {
       const coupon = getCouponById(holding.couponId);
-      return coupon ? [{ holding: structuredClone(holding), coupon }] : [];
+      return coupon && coupon.distribution === 'redeem' ? [{ holding: structuredClone(holding), coupon }] : [];
     })
     .sort((a, b) => b.holding.claimedAt.localeCompare(a.holding.claimedAt));
 
-  const claimable = COUPON_CATALOG.filter(isPublicClaim).map((coupon) =>
-    claimableEntry(accountId, coupon));
-  return { held, claimable };
-}
-
-function claimableEntry(accountId: string, coupon: Coupon): ClaimableEntry {
-  const heldCount = [...state.holdings.values()].filter(
-    (holding) => holding.accountId === accountId && holding.couponId === coupon.couponId,
-  ).length;
-  if (!claimWindowOpen(coupon)) return { coupon, state: 'closed', heldCount };
-  if (!hasCouponStock(coupon)) return { coupon, state: 'sold_out', heldCount };
-  if (heldCount >= coupon.claimQuota) return { coupon, state: 'claimed', heldCount };
-  return { coupon, state: 'claimable', heldCount };
+  return { held };
 }
 
 export function hasCouponStock(coupon: Coupon) {
   return coupon.stock === undefined || (state.claimTotals.get(coupon.couponId) ?? 0) < coupon.stock;
-}
-
-export function isPublicClaim(coupon: Coupon) {
-  return coupon.distribution === 'claim' && !coupon.autoGrant;
 }
 
 export function sessionKeyFor(access: RentalAccess) {
@@ -121,70 +110,93 @@ export function sessionKeyFor(access: RentalAccess) {
   return 'guest:' + createHash('sha256').update(access.sessionId).digest('hex');
 }
 
+function isGuestOwner(owner: string | undefined): boolean {
+  return !owner || owner.startsWith('guest:');
+}
+
 function issue(owner: string, coupon: Coupon, channel?: string): WalletEntry {
   assertEnabled();
-  refreshHoldings();
-  if (owner.startsWith('guest:') && !coupon.allowGuest) throw new CouponError('auth_required');
+  const now = Date.now();
+  refreshHoldings(now);
+  if (coupon.distribution !== 'redeem') throw new CouponError('invalid_code');
+  if (isGuestOwner(owner) && (coupon.audience !== 'public' || !coupon.allowGuest)) {
+    throw new CouponError('auth_required');
+  }
   const key = holdingKey(owner, coupon.couponId);
   const existing = state.holdings.get(key);
   if (existing) {
     if (existing.status !== 'active') throw new CouponError('quota_reached');
     return { holding: structuredClone(existing), coupon };
   }
-  const entry = claimableEntry(owner, coupon);
-  if (entry.state === 'closed' || !couponStillUsable(coupon)) throw new CouponError('claim_closed');
-  if (entry.state === 'sold_out') throw new CouponError('sold_out');
-  if (entry.state === 'claimed') throw new CouponError('quota_reached');
+  if (!claimWindowOpen(coupon, now) || !couponStillUsable(coupon, now)) {
+    throw new CouponError('claim_closed');
+  }
+  if (!hasCouponStock(coupon)) throw new CouponError('sold_out');
+
+  const usageExpiry = computeHoldingExpiryMs(coupon, now);
+  const guestCap = isGuestOwner(owner) ? now + 86_400_000 : undefined;
+  const expires = usageExpiry !== undefined && guestCap !== undefined
+    ? Math.min(usageExpiry, guestCap)
+    : (usageExpiry ?? guestCap);
+
   const holding: UserCoupon = {
     userCouponId: 'uc_' + randomBytes(10).toString('hex'),
-    accountId: owner, couponId: coupon.couponId, status: 'active',
-    claimedAt: new Date().toISOString(), channel,
-    expires: owner.startsWith('guest:') ? Date.now() + 86400000 : undefined,
+    accountId: owner,
+    couponId: coupon.couponId,
+    status: 'active',
+    claimedAt: new Date(now).toISOString(),
+    channel,
+    expires,
   };
   state.holdings.set(key, holding);
   state.claimTotals.set(coupon.couponId, (state.claimTotals.get(coupon.couponId) ?? 0) + 1);
   return { holding: structuredClone(holding), coupon };
 }
 
-export function claimCoupon(owner: string, couponId: string): WalletEntry {
-  const coupon = getCouponById(couponId);
-  if (!coupon || !isPublicClaim(coupon)) throw new CouponError('coupon_not_found');
-  return issue(owner, coupon);
-}
-
-export function issueInvitation(owner: string, coupon: Coupon, channel: string) {
-  if (coupon.autoGrant || coupon.distribution === 'deal') throw new CouponError('invalid_code');
-  return issue(owner, coupon, channel);
-}
-
-export function grantWelcomePack(accountId: string) {
-  for (const coupon of COUPON_CATALOG.filter((c) => c.autoGrant === 'new_customer')) {
-    try { issue(accountId, coupon); } catch { /* registration can still succeed */ }
+/**
+ * Customer-facing promotion code redemption.
+ * Internal `promotionCode` / FE strategy codes are rejected here.
+ * Member-only codes ask guests to sign in; all other invalid states share `invalid_code`.
+ */
+export function redeemCouponCode(code: string, owner: string): WalletEntry {
+  assertEnabled();
+  const normalized = code.trim().toUpperCase();
+  const coupon = findCouponByRedemptionCode(normalized);
+  if (!coupon || coupon.distribution !== 'redeem' || !couponStillUsable(coupon) || !claimWindowOpen(coupon)) {
+    throw new CouponError('invalid_code');
+  }
+  if (isGuestOwner(owner) && (coupon.audience !== 'public' || !coupon.allowGuest)) {
+    throw new CouponError('auth_required');
+  }
+  try {
+    return issue(owner, coupon);
+  } catch (error) {
+    if (error instanceof CouponError && error.code === 'auth_required') throw error;
+    throw new CouponError('invalid_code');
   }
 }
 
-// Customer-facing codes stay on the server. Internal rate identifiers are not redemption codes.
-export function redeemCouponCode(code: string, owner: string) {
-  const normalized = code.trim().toUpperCase();
-  const coupon = normalized === 'GOTRAVEL20' ? getCouponById('cpn-travel-20') : findCouponByCode(normalized);
-  if (!coupon || !couponStillUsable(coupon) || !claimWindowOpen(coupon)) throw new CouponError('invalid_code');
-  if (coupon.distribution === 'deal') return { coupon, holding: undefined };
-  if (normalized !== 'GOTRAVEL20') throw new CouponError('invalid_code');
-  try { return issue(owner, coupon); } catch { throw new CouponError('invalid_code'); }
-}
-
-export function canSelect(owner: string | undefined, coupon: Coupon) {
-  if (!couponStillUsable(coupon)) return false;
-  if (coupon.distribution === 'deal') return claimWindowOpen(coupon);
+export function canSelect(owner: string | undefined, coupon: Coupon, now = Date.now()) {
+  if (!couponStillUsable(coupon, now)) return false;
+  if (isMemberRate(coupon)) {
+    return !isGuestOwner(owner) && memberRateActive(coupon, now);
+  }
+  if (coupon.distribution !== 'redeem') return false;
   const held = owner ? findHolding(owner, coupon.couponId) : undefined;
-  return held?.status === 'active' && (held.expires ?? Infinity) > Date.now();
+  return held?.status === 'active' && (held.expires ?? Number.POSITIVE_INFINITY) > now;
 }
 
 export function applySessionDiscount(key: string, code: string, channel?: string): Coupon {
   const coupon = findCouponByCode(code);
-  if (!coupon || !canSelect(key, coupon)) throw new CouponError('invalid_code');
-  state.sessionDiscounts.set(key, { promotionCode: coupon.promotionCode, channel,
-    appliedAt: new Date().toISOString(), expires: Date.now() + 86400000 });
+  if (!coupon || coupon.distribution !== 'redeem' || !canSelect(key, coupon)) {
+    throw new CouponError('invalid_code');
+  }
+  state.sessionDiscounts.set(key, {
+    promotionCode: coupon.promotionCode,
+    channel,
+    appliedAt: new Date().toISOString(),
+    expires: Date.now() + 86_400_000,
+  });
   return coupon;
 }
 
@@ -195,7 +207,7 @@ function selection(key: string) {
 
 export function readSessionDiscount(key: string) {
   const coupon = findCouponByCode(selection(key)?.promotionCode);
-  return coupon && canSelect(key, coupon) ? coupon : undefined;
+  return coupon && coupon.distribution === 'redeem' && canSelect(key, coupon) ? coupon : undefined;
 }
 
 export function couponChannel(access: RentalAccess | null, code?: string) {
@@ -203,34 +215,40 @@ export function couponChannel(access: RentalAccess | null, code?: string) {
   if (!access || !coupon) return;
   const owner = sessionKeyFor(access);
   const chosen = selection(owner);
-  return findHolding(owner, coupon.couponId)?.channel ??
-    (chosen && chosen.promotionCode === code ? chosen.channel : undefined);
+  return findHolding(owner, coupon.couponId)?.channel
+    ?? (chosen && chosen.promotionCode === code ? chosen.channel : undefined);
 }
 
 export function discountRemoved(key: string) {
   return selection(key)?.promotionCode === '';
 }
 
+/** Clears the selected promotion code and suppresses auto-held codes (member rates stay active when signed in). */
 export function clearSessionDiscount(key: string) {
-  state.sessionDiscounts.set(key, { promotionCode: '', appliedAt: new Date().toISOString(), expires: Date.now() + 86400000 });
+  state.sessionDiscounts.set(key, {
+    promotionCode: '',
+    appliedAt: new Date().toISOString(),
+    expires: Date.now() + 86_400_000,
+  });
 }
 
 export function saveGuestCoupons(sessionId: string, accountId: string) {
   if (!sessionId) return;
   const guest = sessionKeyFor({ sessionId });
   const selected = selection(guest);
-  for (const { holding } of activeHeldCoupons(guest)) {
+  for (const { holding, coupon } of activeHeldCoupons(guest)) {
     const target = holdingKey(accountId, holding.couponId);
     state.holdings.delete(holdingKey(guest, holding.couponId));
     if (!state.holdings.has(target)) {
-      state.holdings.set(target, { ...holding, accountId, expires: undefined });
+      const accountExpiry = computeHoldingExpiryMs(coupon, Date.parse(holding.claimedAt));
+      state.holdings.set(target, { ...holding, accountId, expires: accountExpiry });
     }
   }
   if (selected) state.sessionDiscounts.set(accountId, selected);
   state.sessionDiscounts.delete(guest);
 }
 
-/** Active held coupons usable for auto-apply evaluation (BR-004/005). */
+/** Active held promotion codes usable for auto-apply evaluation. */
 export function activeHeldCoupons(accountId: string): { coupon: Coupon; holding: UserCoupon }[] {
   assertEnabled();
   refreshHoldings();
@@ -238,11 +256,11 @@ export function activeHeldCoupons(accountId: string): { coupon: Coupon; holding:
     .filter((holding) => holding.accountId === accountId && holding.status === 'active')
     .flatMap((holding) => {
       const coupon = getCouponById(holding.couponId);
-      return coupon && couponStillUsable(coupon) ? [{ coupon, holding }] : [];
+      return coupon && coupon.distribution === 'redeem' && couponStillUsable(coupon) ? [{ coupon, holding }] : [];
     });
 }
 
-/** Lock a held coupon onto a reservation at Reserve time (SC-005). */
+/** Lock a held promotion code onto a reservation at Reserve time. */
 export function markCouponInUse(accountId: string, couponId: string, bookingCode: string): UserCoupon | undefined {
   refreshHoldings();
   const key = holdingKey(accountId, couponId);
@@ -259,14 +277,15 @@ export function markCouponUsed(userCouponId: string | undefined) {
   if (holding && holding.status === 'in_use') holding.status = 'used';
 }
 
-/** SC-006: release an in-use hold back to active while the use window is open, else expire it. */
+/** Release an in-use or confirmed hold back to active while still valid, else expire it (original expiry preserved). */
 export function releaseCouponFromBooking(userCouponId: string | undefined, bookingCode: string, now = Date.now()) {
   if (!userCouponId) return;
   const holding = [...state.holdings.values()].find((entry) => entry.userCouponId === userCouponId);
   if (!holding || holding.bookingCode !== bookingCode || !['in_use', 'used'].includes(holding.status)) return;
   const coupon = getCouponById(holding.couponId);
   delete holding.bookingCode;
-  if (coupon && couponStillUsable(coupon, now)) {
+  const stillBeforeHoldingExpiry = holding.expires === undefined || holding.expires > now;
+  if (coupon && couponStillUsable(coupon, now) && stillBeforeHoldingExpiry) {
     holding.status = 'active';
   } else {
     holding.status = 'expired';

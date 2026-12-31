@@ -10,5 +10,5 @@ export function couponFaceValue({ benefit }: Coupon, lang: RouteLanguage) {
     return getTranslation('coupon_rate_value', lang).replace('{value}', String(value));
   }
   if (benefit.amountOff) return `$${benefit.amountOff}`;
-  return getTranslation('coupon_perk_badge', lang);
+  return '';
 }

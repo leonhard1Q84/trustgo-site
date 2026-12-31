@@ -1,16 +1,15 @@
 import { reconcileCouponBookings } from '@/integrations/fleetedge/local-rental-adapter';
 import { hasDemoIdentity } from '@/server/demo-identity';
-import { claimInvitation } from '@/server/campaign-links';
-import { recommendOffer } from '@/server/coupon-recommendation';
 import { depotDateTime } from '@/modules/rental-search/domain/depot-time';
 import { FLEET_STORE_OFFERS } from '@/modules/rental-search/domain/store-offers';
+import { isRouteLanguage } from '@/i18n/locales';
 import { NextResponse } from 'next/server';
 import { attachRentalCookie, checkRentalRequest, rentalAccess } from '@/server/rental-access';
 import { withDemoState } from '@/server/demo-state';
 import { RentalError } from '@/modules/reservation/domain/validation';
 import {
+  activeHeldCoupons,
   applySessionDiscount,
-  claimCoupon,
   clearSessionDiscount,
   CouponError,
   listWallet,
@@ -18,22 +17,18 @@ import {
   redeemCouponCode,
   sessionKeyFor,
 } from '@/server/coupon-store';
-import { COUPON_CATALOG } from '@/modules/coupon/domain/catalog';
-import {
-  claimWindowOpen,
-  pickupInUseWindow,
-  couponStillUsable,
-} from '@/modules/coupon/domain/evaluation';
+import { couponStillUsable, pickupInUseWindow } from '@/modules/coupon/domain/evaluation';
+import { activeMemberRates, getSearchMemberRateHint } from '@/modules/coupon/domain/member-rate';
 import type { Coupon } from '@/modules/coupon/domain/types';
-import { activeHeldCoupons, hasCouponStock, isPublicClaim } from '@/server/coupon-store';
 import { localAdaptersEnabled } from '@/server/demo-mode';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * Coupon data service (SPEC §8 券数据服务). All reads/writes run server-side;
- * the browser only receives public views of templates and holdings.
+ * Promotion code & member rate API.
+ * All reads/writes run server-side; the browser never receives internal strategy codes
+ * or private holdings belonging to another session.
  */
 
 const ERROR_STATUS: Record<CouponError['code'], number> = {
@@ -89,45 +84,47 @@ async function handle(request: Request, context: { params: Promise<{ action: str
       return ok(request, { success: true, ...listWallet(accountId) });
     }
 
-    // Trip-scoped eligibility for the Apply Discount dialog / rate-details panel.
-    if (request.method === 'GET' && ['eligible','recommendation'].includes(resource) && action.length === 1) {
-      const access = current;
-      const owner = access && sessionKeyFor(access);
+    if (request.method === 'GET' && resource === 'home-context' && action.length === 1) {
+      const url = new URL(request.url);
+      const rawLang = url.searchParams.get('lang') ?? 'en';
+      const lang = isRouteLanguage(rawLang) ? rawLang : 'en';
+      const owner = current ? sessionKeyFor(current) : undefined;
+      const selected = owner ? readSessionDiscount(owner) ?? null : null;
+      const memberRateHint = getSearchMemberRateHint(lang);
+      return ok(request, { success: true, selected, memberRateHint });
+    }
+
+    // Trip-scoped eligibility for the Apply Discount dialog.
+    if (request.method === 'GET' && resource === 'eligible' && action.length === 1) {
+      const owner = current ? sessionKeyFor(current) : undefined;
       const url = new URL(request.url);
       const rentalDays = Math.max(1, Number(url.searchParams.get('rentalDays')) || 1);
       const pickupDate = url.searchParams.get('pickupDate') ?? '';
       const pickupTime = url.searchParams.get('pickupTime') ?? '10:00';
       const storeCode = url.searchParams.get('storeCode') ?? undefined;
       const segment = url.searchParams.get('segment') ?? undefined;
-      const zone = FLEET_STORE_OFFERS.find(o => o.storeCode === storeCode)?.timeZone ?? 'UTC';
-      const pickupAtMs = pickupDate ? Date.parse(depotDateTime(pickupDate.slice(0,10), pickupTime, zone)) : 0;
-      if (resource === 'recommendation') {
-        return ok(request, { success: true, ...recommendOffer(access, rentalDays, pickupAtMs, storeCode) });
-      }
-      // Trip-window/days always checked; store/segment scope only when offered
-      // (unknown → the offer list may still contain a matching line).
+      const zone = FLEET_STORE_OFFERS.find((o) => o.storeCode === storeCode)?.timeZone ?? 'UTC';
+      const pickupAtMs = pickupDate ? Date.parse(depotDateTime(pickupDate.slice(0, 10), pickupTime, zone)) : 0;
+
       const fits = (coupon: Coupon) => {
-        if (coupon.withdrawn || (pickupAtMs && !pickupInUseWindow(coupon, pickupAtMs))) return false;
+        if (coupon.withdrawn || !couponStillUsable(coupon) || (pickupAtMs && !pickupInUseWindow(coupon, pickupAtMs))) {
+          return false;
+        }
         const { storeCodes, vehicleSegments, minRentalDays } = coupon.scope;
         if (minRentalDays && rentalDays < minRentalDays) return false;
         if (storeCode && storeCodes && !storeCodes.includes(storeCode)) return false;
         if (segment && vehicleSegments && !vehicleSegments.includes(segment)) return false;
         return true;
       };
+
       const applicable = owner
         ? activeHeldCoupons(owner)
-            .filter((entry) => fits(entry.coupon))
-            .map((entry) => ({ coupon: entry.coupon }))
+          .filter((entry) => fits(entry.coupon))
+          .map((entry) => ({ coupon: entry.coupon }))
         : [];
-      const heldIds = new Set(
-        owner ? listWallet(owner).held.map((entry) => entry.coupon.couponId) : [],
-      );
-      const claimable = COUPON_CATALOG.filter((coupon) => isPublicClaim(coupon) && hasCouponStock(coupon)
-        && (!coupon.scope.storeCodes || storeCode)
-        && claimWindowOpen(coupon) && couponStillUsable(coupon)
-        && !heldIds.has(coupon.couponId)
-        && fits(coupon));
-      return ok(request, { success: true, applicable, claimable });
+
+      const memberRateActive = Boolean(accountId) && activeMemberRates().some(fits);
+      return ok(request, { success: true, applicable, memberRateActive });
     }
 
     if (resource === 'session-discount' && action.length === 1) {
@@ -152,18 +149,7 @@ async function handle(request: Request, context: { params: Promise<{ action: str
       }
     }
 
-    if (request.method === 'POST' && ['claim','invitation'].includes(resource) && action.length === 1) {
-      const access = await rentalAccess(true);
-      if (!access) throw new CouponError('auth_required');
-      const body = await parseBody(request);
-      if (typeof body.couponId !== 'string' || body.couponId.length > 64) throw new RentalError('invalid_request', 400);
-      const owner = sessionKeyFor(access);
-      const entry = resource === 'invitation' ? claimInvitation(access, body.couponId) : claimCoupon(owner, body.couponId);
-      if (resource === 'claim' && body.select === true) applySessionDiscount(owner, entry.coupon.promotionCode);
-      return ok(request, { success: true, coupon: entry.coupon }, access);
-    }
-
-    // Typed-code entry point for wallet redeem (signed-in) and session apply (guest).
+    // Typed-code redemption: saves to wallet when signed in, else session-only.
     if (request.method === 'POST' && ['redeem', 'apply'].includes(resource) && action.length === 1) {
       const body = await parseBody(request);
       if (typeof body.code !== 'string' || !body.code.trim() || body.code.length > 64) {
@@ -171,9 +157,9 @@ async function handle(request: Request, context: { params: Promise<{ action: str
       }
       const access = await rentalAccess(true);
       if (!access) throw new CouponError('auth_required');
-      const { coupon } = redeemCouponCode(body.code, sessionKeyFor(access));
-      // The code also becomes this session's discount context so the next quote reprices.
-      applySessionDiscount(sessionKeyFor(access), coupon.promotionCode);
+      const owner = sessionKeyFor(access);
+      const { coupon } = redeemCouponCode(body.code, owner);
+      applySessionDiscount(owner, coupon.promotionCode);
       return ok(request, { success: true, coupon, promotionCode: coupon.promotionCode }, access);
     }
 

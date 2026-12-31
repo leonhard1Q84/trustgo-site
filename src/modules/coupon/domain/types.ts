@@ -1,22 +1,23 @@
 import type { Language } from '@/i18n/locales';
-import type { OfferInclusion } from '@/modules/rental-search/domain/store-offers';
 
 /**
- * Coupon: a website-channel marketing wrapper around an FE promotional rate.
- * The rate itself stays in FE (`rateQualifier.promotionCode`); the coupon is the
- * claim/hold/redemption credential on the TrustGo channel (SPEC §2.2).
+ * Promotion code & Member rate domain types.
+ * Pricing rules stay in FleetEdge channel control (`strategyCode`);
+ * the website only keeps the channel-level marketing wrapper and reference.
  */
-export type CouponDistribution = 'deal' | 'claim' | 'redeem';
-export type CouponBenefitType = 'discount' | 'benefit';
-export type CouponPerk = Extract<OfferInclusion, 'additional_driver' | 'gps' | 'winter_tyres'>;
+export type CouponDistribution = 'deal' | 'redeem';
+export type CouponAudience = 'public' | 'member' | 'returning';
+
+export type CouponUsageValidity =
+  | { type: 'fixed'; start: string; end: string }
+  | { type: 'relative'; days: number }
+  | { type: 'unlimited' };
 
 export interface CouponBenefit {
   /** Percentage off the rental rate, e.g. 15 = 15% off. */
   percentOff?: number;
   /** Flat amount off the whole rental subtotal, e.g. 20 = $20 off. */
   amountOff?: number;
-  /** Non-price benefit carried by the bound rate plan. */
-  perk?: CouponPerk;
 }
 
 export interface CouponScope {
@@ -29,38 +30,39 @@ export interface CouponScope {
 }
 
 export interface CouponWindow {
-  /** Inclusive ISO instants; evaluated on the service clock. */
+  /** Inclusive ISO start instant; evaluated on the service clock. */
   start: string;
-  end: string;
+  /** Inclusive ISO end instant; omitted for open-ended deals. */
+  end?: string;
 }
 
 export interface Coupon {
   couponId: string;
   distribution: CouponDistribution;
-  benefitType: CouponBenefitType;
+  audience: CouponAudience;
   benefit: CouponBenefit;
-  /** FE rateQualifier.promotionCode this coupon injects into pricing. */
+  /** Internal FE strategy / promotion code mapped at quote time. Never expose publicly. */
   promotionCode: string;
+  /** Whether guests may redeem/hold this promotion code in session. Always false for member-only offers. */
   allowGuest?: boolean;
-  /** Rate-layer code shown alongside the coupon layer for deal campaigns (BR-006). */
-  rateCode?: string;
-  /** Automatic grant hook: currently only the new-customer welcome pack. */
-  autoGrant?: 'new_customer';
+  /** Redemption / deal active window. */
   claimWindow: CouponWindow;
-  /** The scheduled pick-up instant must fall inside this window (BR-003). */
+  /** Pick-up instant eligibility window; omitted end = open-ended. */
   useByPickup: CouponWindow;
+  /** Optional independent usage validity (fixed / relative N days / unlimited). */
+  usageValidity?: CouponUsageValidity;
   scope: CouponScope;
-  /** Max holdings per account (BR-002, default 1). */
+  /** Max holdings per account or guest session (default 1). */
   claimQuota: number;
-  /** Total claimable inventory; undefined = unlimited. */
+  /** Total redeemable inventory for promotion codes; undefined = unlimited or deal. */
   stock?: number;
-  /** Operational withdrawal: untouched holds turn invalid (BR-010). */
+  /** Operational pause / withdrawal flag. */
   withdrawn?: boolean;
   names: Record<Language, string>;
-  /** Short title beside the separately displayed discount on the home ticket. */
-  teaserTitles?: Record<Language, string>;
+  /** Short search-box hint (<=40 chars) for member rates only. Never include internal/redemption codes. */
+  searchHint?: Partial<Record<Language, string>>;
   benefitLabels: Record<Language, string>;
-  /** One-line key-condition summary shown on the card. */
+  /** One-line key-condition summary shown on cards and status bars. */
   summary: Record<Language, string>;
   /** Full Terms & Conditions lines (Type 4 copy, per language). */
   terms: Record<Language, string[]>;
@@ -75,41 +77,42 @@ export interface UserCoupon {
   status: UserCouponStatus;
   claimedAt: string;
   channel?: string;
+  /** Holding expiry in UTC ms (guest session cap, fixed end, or claimedAt + N days). */
   expires?: number;
-  /** Reservation the coupon is locked to (in_use / used). */
+  /** Reservation the promotion code is locked to (in_use / used). */
   bookingCode?: string;
   invalidReason?: 'withdrawn' | 'window_closed';
 }
 
-/** Public wallet entry: holding joined with its template. */
+/** Public wallet entry: redeemed holding joined with its template. */
 export interface WalletEntry {
   holding: UserCoupon;
   coupon: Coupon;
 }
 
-export type ClaimState = 'claimable' | 'claimed' | 'sold_out' | 'closed';
-
-export interface ClaimableEntry {
-  coupon: Coupon;
-  state: ClaimState;
-  /** How many times this account already holds the template. */
-  heldCount: number;
+/** Public-safe search-box member rate hint (contains zero internal codes or names). */
+export interface MemberRateHint {
+  headline: string;
+  discountLabel?: string;
+  isFallback: boolean;
 }
 
-/** A coupon reference carried by a rate quote and a reservation. */
+/** Offer reference carried by a rate quote. */
 export interface CouponQuoteRef {
   channel?: string;
   couponId: string;
+  distribution: CouponDistribution;
+  audience: CouponAudience;
   promotionCode: string;
   names: Record<Language, string>;
   benefitLabels: Record<Language, string>;
-  /** Undiscounted daily rate before this coupon, for the strikethrough/negative line. */
+  summary: Record<Language, string>;
+  terms: Record<Language, string[]>;
+  /** Undiscounted daily rate before this offer, for strikethrough and savings display. */
   originalPricePerDay: number;
-  benefitType: CouponBenefitType;
-  perk?: CouponPerk;
 }
 
-/** Booking-level coupon record (SPEC §5 报价券引用). */
+/** Booking-level offer record. */
 export interface BookingCouponRef extends CouponQuoteRef {
   userCouponId?: string;
   /** Rate-subtotal discount applied to this reservation (excl. tax). */
@@ -119,32 +122,13 @@ export interface BookingCouponRef extends CouponQuoteRef {
 /** Search-level discount context produced by the server for the current trip. */
 export interface AppliedCouponContext {
   coupon: Coupon;
-  source: 'explicit' | 'session' | 'held' | 'public';
+  source: 'explicit' | 'session' | 'held' | 'member';
   userCouponId?: string;
 }
 
-/** Offer-level applicability input for coupon evaluation. */
+/** Offer-level applicability input for evaluation. */
 export interface OfferCouponInput {
   offerId: string;
   storeCode: string;
   vehicleId: string;
-}
-
-/** A running campaign on the /deals hub (SPEC §3.2–§3.3). */
-export interface DealCampaign {
-  slug: string;
-  /** deal = auto-applied public promo; claim = claim-to-wallet cards. */
-  kind: 'deal' | 'claim';
-  couponIds: string[];
-  titles: Record<Language, string>;
-  subtitles: Record<Language, string>;
-  /** One-line conditions summary under the headline. */
-  summaries: Record<Language, string>;
-  terms: Record<Language, string[]>;
-  /** Local hero/card photography path under /public/images. */
-  heroImage: string;
-  /** Short high-impact offer callout for card badges & hero highlight (e.g. "15% OFF"). */
-  highlightLabels: Record<Language, string>;
-  /** Optional destination anchor for hub grouping. */
-  featured?: boolean;
 }

@@ -3,7 +3,7 @@
 import { formatTripDateTime } from '@/modules/rate-details/domain/format-trip';
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, MapPin, ChevronDown, ChevronRight, Lock, Tag } from 'lucide-react';
+import { CheckCircle2, MapPin, ChevronDown, ChevronRight, Lock, Star, Tag } from 'lucide-react';
 import { FleetVehicle } from '@/modules/rental-search/domain/fleet-data';
 import { RatePricingBreakdown, RentalTripDetails } from '../domain/types';
 import { SpecialEquipmentSelection } from '../domain/equipment';
@@ -25,6 +25,7 @@ import {
 } from '@/shared/ui/dialog';
 import { RatePriceBreakdown } from './RatePriceBreakdown';
 import { ApplyDiscountDialog } from '@/modules/coupon/ui/apply-discount-dialog';
+import { useAuthModal } from '@/modules/customer-account/public-api';
 import { routeToLanguage } from '@/i18n/locales';
 import {
   localizeVehicleName,
@@ -46,6 +47,8 @@ interface RateSummarySidebarProps {
   rateReturnHref?: string;
   /** Fresh-quote URL (no rateDetailsId) the coupon switcher reloads into. */
   couponRepriceHref?: string;
+  /** Read-only member rate preview for signed-out guests. */
+  memberPreview?: { originalTotal: number; memberTotal: number; discountTotal: number };
 }
 
 function DepotRow({
@@ -116,8 +119,10 @@ export function RateSummarySidebar({
   actionFeedback,
   rateReturnHref,
   couponRepriceHref,
+  memberPreview,
 }: RateSummarySidebarProps) {
   const { t } = useI18n(lang);
+  const { openAuthModal } = useAuthModal();
   const compact = mode === 'driver-checkout';
   const [inputFocused, setInputFocused] = useState(false);
   React.useEffect(() => {
@@ -184,49 +189,144 @@ export function RateSummarySidebar({
           )}
         </div>
 
-        {/* Prominent top-of-card coupon banner — visible above the fold */}
+        {/* Prominent top-of-card offer banner — visible above the fold */}
         {(trip.coupon || (!compact && couponRepriceHref)) && (
-          trip.coupon ? (
-            <div
-              role="status"
-              className="rounded-control border border-warm/30 bg-warm-light p-3.5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-1.5 text-body font-bold text-warm-strong">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">
-                    {trip.coupon.names[routeToLanguage(lang)] ?? trip.coupon.names.EN}
+          trip.coupon ? (() => {
+            const language = routeToLanguage(lang);
+            const isMember = trip.coupon.distribution === 'deal';
+            const offerName = trip.coupon.names[language] ?? trip.coupon.names.EN;
+            const offerBenefit = trip.coupon.benefitLabels[language] ?? trip.coupon.benefitLabels.EN;
+            const offerSummary = trip.coupon.summary[language] ?? trip.coupon.summary.EN;
+            const offerTerms = trip.coupon.terms[language] ?? trip.coupon.terms.EN;
+            return (
+              <div
+                role="status"
+                className={
+                  isMember
+                    ? 'rounded-control border border-border bg-brand-light p-3.5'
+                    : 'rounded-control border border-border bg-muted p-3.5'
+                }
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5 text-body font-semibold text-foreground">
+                    {isMember ? (
+                      <span className="inline-flex items-center gap-1 rounded-tag bg-brand-deep px-1.5 py-0.5 text-caption font-semibold text-white">
+                        <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
+                        <span className="truncate">{offerName}</span>
+                      </span>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                        <span className="truncate">{offerName}</span>
+                      </>
+                    )}
                   </span>
-                </span>
-                {!compact && couponRepriceHref && (
-                  <ApplyDiscountDialog
-                    lang={lang}
-                    trip={{
-                      rentalDays: trip.rentalDays,
-                      pickupDate: trip.pickupDateTime.slice(0, 10),
-                      pickupTime: trip.pickupDateTime.slice(11, 16),
-                      storeCode: trip.pickupStoreCode,
-                      segment: vehicle.segment,
-                    }}
-                    appliedName={trip.coupon.names[routeToLanguage(lang)]}
-                    onApplied={() => window.location.assign(couponRepriceHref)}
-                    trigger={
-                      <Button type="button" variant="text" size="sm" className="h-auto shrink-0 px-1 py-0 text-caption font-semibold">
-                        {t('coupon_switch')}
-                      </Button>
-                    }
-                  />
+                  {!compact && couponRepriceHref && (
+                    <ApplyDiscountDialog
+                      lang={lang}
+                      trip={{
+                        rentalDays: trip.rentalDays,
+                        pickupDate: trip.pickupDateTime.slice(0, 10),
+                        pickupTime: trip.pickupDateTime.slice(11, 16),
+                        storeCode: trip.pickupStoreCode,
+                        segment: vehicle.segment,
+                      }}
+                      appliedOffer={{
+                        name: offerName,
+                        distribution: trip.coupon.distribution,
+                        summary: offerSummary,
+                        terms: offerTerms,
+                      }}
+                      onApplied={() => window.location.assign(couponRepriceHref)}
+                      trigger={
+                        <Button type="button" variant="text" size="sm" className="h-auto shrink-0 px-1 py-0 text-caption font-semibold">
+                          {isMember ? t('coupon_enter_code_cta') : t('coupon_switch')}
+                        </Button>
+                      }
+                    />
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-caption font-medium text-foreground-secondary">{offerBenefit}</span>
+                  {(pricing.couponDiscount ?? 0) > 0 && (
+                    <span className={
+                      isMember
+                        ? 'text-caption font-semibold tabular-nums text-success'
+                        : 'inline-flex items-center rounded-tag bg-warm-light px-2 py-0.5 text-caption font-semibold tabular-nums text-warm-strong'
+                    }>
+                      {t('coupon_you_save').replace('{amount}', money(pricing.couponDiscount!))}
+                    </span>
+                  )}
+                </div>
+                {offerTerms.length > 0 && (
+                  <details className="group mt-2.5 border-t border-border pt-1.5">
+                    <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 text-caption font-medium text-foreground-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                      {t('coupon_view_terms')}
+                      <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                    </summary>
+                    <ul className="list-disc space-y-1 pb-1 pl-4 text-caption text-foreground-secondary">
+                      {offerTerms.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
               </div>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-caption font-medium text-foreground-secondary">
-                  {trip.coupon.benefitLabels[routeToLanguage(lang)] ?? trip.coupon.benefitLabels.EN}
-                </span>
-                {(pricing.couponDiscount ?? 0) > 0 && (
-                  <span className="inline-flex items-center rounded-tag bg-warm-strong px-2 py-0.5 text-caption font-bold tabular-nums text-white">
-                    {t('coupon_you_save').replace('{amount}', money(pricing.couponDiscount!))}
+            );
+          })() : memberPreview && !compact && couponRepriceHref ? (
+            <div className="space-y-2.5">
+              <div
+                role="status"
+                className="space-y-2 rounded-control bg-brand-deep p-3.5 text-white"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
+                  <span className="inline-flex items-center gap-1 font-bold">
+                    <Star className="h-3.5 w-3.5 shrink-0 fill-current text-warm" aria-hidden="true" />
+                    <span>{t('coupon_member_badge')}</span>
                   </span>
-                )}
+                  <span className="font-medium tabular-nums text-white/85">
+                    {t('coupon_member_save_short').replace('{amount}', money(memberPreview.discountTotal))}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <span className="text-body tabular-nums text-white/65 line-through">
+                      {money(memberPreview.originalTotal)}
+                    </span>
+                    <span className="text-2xl font-bold leading-none tabular-nums text-white">
+                      {money(memberPreview.memberTotal)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal({ onSuccess: () => window.location.assign(couponRepriceHref) })}
+                    className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-control bg-background px-3.5 py-1.5 text-caption font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] cursor-pointer"
+                  >
+                    {t('coupon_member_sign_in')}
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-control border border-border bg-muted px-3.5 py-2">
+                <span className="flex min-w-0 items-center gap-1.5 text-caption font-medium text-foreground-secondary">
+                  <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t('coupon_claim_hint_title')}</span>
+                </span>
+                <ApplyDiscountDialog
+                  lang={lang}
+                  trip={{
+                    rentalDays: trip.rentalDays,
+                    pickupDate: trip.pickupDateTime.slice(0, 10),
+                    pickupTime: trip.pickupDateTime.slice(11, 16),
+                    storeCode: trip.pickupStoreCode,
+                    segment: vehicle.segment,
+                  }}
+                  onApplied={() => window.location.assign(couponRepriceHref)}
+                  trigger={
+                    <Button type="button" variant="text" size="sm" className="h-auto shrink-0 px-1 py-0 text-caption font-semibold">
+                      {t('coupon_enter_code_cta')}
+                    </Button>
+                  }
+                />
               </div>
             </div>
           ) : (
@@ -248,7 +348,7 @@ export function RateSummarySidebar({
                   onApplied={() => window.location.assign(couponRepriceHref)}
                   trigger={
                     <Button type="button" variant="text" size="sm" className="h-auto shrink-0 px-1 py-0 text-caption font-semibold">
-                      {t('coupon_apply_title')}
+                      {t('coupon_enter_code_cta')}
                     </Button>
                   }
                 />

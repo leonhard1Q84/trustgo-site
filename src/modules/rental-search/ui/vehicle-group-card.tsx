@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Briefcase, Check, ChevronDown, Fuel, Gauge, Info, MapPin, Users } from 'lucide-react';
+import { Briefcase, Check, ChevronDown, Fuel, Gauge, Info, MapPin, Star, Users } from 'lucide-react';
 import { routeToLanguage, type RouteLanguage } from '@/i18n/locales';
 import { getTranslation } from '@/i18n/useI18n';
 import { useIsTabletUp } from '@/shared/ui/use-media-query';
@@ -102,6 +102,8 @@ interface VehicleGroupCardProps {
   group: VehicleGroup;
   lang: RouteLanguage;
   rentalDays: number;
+  appliedKind?: 'member' | 'promo';
+  onUnlockMemberRate?: () => void;
   buildHref: (offer: PricedOffer) => string;
 }
 
@@ -109,7 +111,14 @@ interface VehicleGroupCardProps {
  * Dense list card: small image | model + specs + nearest depot offer | price + Select.
  * Other nearby depots stay collapsed behind "View N more depots".
  */
-export function VehicleGroupCard({ group, lang, rentalDays, buildHref }: VehicleGroupCardProps) {
+export function VehicleGroupCard({
+  group,
+  lang,
+  rentalDays,
+  appliedKind,
+  onUnlockMemberRate,
+  buildHref,
+}: VehicleGroupCardProps) {
   const t = (k: string) => getTranslation(k, lang);
   const language = routeToLanguage(lang);
   const isTabletUp = useIsTabletUp();
@@ -155,31 +164,94 @@ export function VehicleGroupCard({ group, lang, rentalDays, buildHref }: Vehicle
   };
 
   const price = (offer: PricedOffer, align: 'right' | 'left' = 'right') => {
+    const isRight = align === 'right';
+    const hasMemberPreview = !offer.couponApplied
+      && offer.memberTotalPrice !== undefined
+      && offer.memberDiscountTotal !== undefined
+      && offer.memberDiscountTotal > 0;
+
+    if (hasMemberPreview) {
+      const saveText = t('coupon_member_save_short').replace('{amount}', `${offer.currency}${formatPrice(offer.memberDiscountTotal!)}`);
+      const dailyMemberPrice = offer.memberPreview?.pricePerDay ?? offer.pricePerDay;
+      return (
+        <div className={cn('min-w-0', isRight && 'sm:text-right')}>
+          <div className={cn('mb-1 flex flex-wrap items-center gap-1.5', isRight && 'sm:justify-end')}>
+            {onUnlockMemberRate ? (
+              <button
+                type="button"
+                onClick={onUnlockMemberRate}
+                className="group inline-flex items-center gap-1.5 rounded-tag text-caption focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1 rounded-tag bg-brand-deep px-1.5 py-0.5 font-semibold text-white">
+                  <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
+                  <span>{t('coupon_member_badge')}</span>
+                </span>
+                <span className="font-semibold text-primary group-hover:underline">{saveText}</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-caption">
+                <span className="inline-flex items-center gap-1 rounded-tag bg-brand-deep px-1.5 py-0.5 font-semibold text-white">
+                  <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
+                  <span>{t('coupon_member_badge')}</span>
+                </span>
+                <span className="font-semibold text-primary">{saveText}</span>
+              </span>
+            )}
+          </div>
+          <p className={cn('flex flex-wrap items-baseline gap-x-2', isRight && 'sm:justify-end')}>
+            <span className="text-body tabular-nums text-muted-foreground line-through">
+              {offer.currency}{formatPrice(offer.totalPrice)}
+            </span>
+            <span className="text-2xl font-bold leading-tight tabular-nums text-foreground">
+              {offer.currency}{formatPrice(offer.memberTotalPrice!)}
+            </span>
+          </p>
+          <p className="mt-1 text-caption leading-5 tabular-nums text-muted-foreground">
+            {t('search_rental_days').replace('{days}', String(rentalDays))} · {t('results_price_per_day').replace('{price}', `${offer.currency}${formatPrice(dailyMemberPrice)}`)}
+          </p>
+        </div>
+      );
+    }
+
     const originalTotal = offer.couponApplied
       ? Math.round(offer.couponApplied.originalPricePerDay * rentalDays * 100) / 100
       : null;
     const saved = originalTotal ? Math.round((originalTotal - offer.totalPrice) * 100) / 100 : 0;
 
     return (
-      <div className={align === 'right' ? 'md:text-right' : undefined}>
+      <div className={isRight ? 'sm:text-right' : undefined}>
         {offer.couponApplied && (
-          <p className="mb-1 flex flex-wrap items-center justify-between gap-1.5 md:justify-end">
-            <span className="inline-flex items-center rounded-tag bg-warm-strong px-2 py-0.5 text-caption font-bold text-white">
-              {saved > 0
-                ? t('coupon_you_save').replace('{amount}', `${offer.currency}${formatPrice(saved)}`)
-                : t('coupon_applied_tag')}
-            </span>
-            {originalTotal && originalTotal > offer.totalPrice && (
-              <span className="text-caption tabular-nums text-muted-foreground line-through">
-                {offer.currency}
-                {formatPrice(originalTotal)}
+          <div className={cn('mb-1 flex flex-wrap items-center gap-1.5', isRight && 'sm:justify-end')}>
+            {appliedKind === 'member' ? (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-tag bg-brand-deep px-1.5 py-0.5 text-caption font-semibold text-white">
+                  <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
+                  <span>{t('coupon_member_badge')}</span>
+                </span>
+                {saved > 0 && (
+                  <span className="text-caption font-semibold text-success">
+                    {t('coupon_you_save').replace('{amount}', `${offer.currency}${formatPrice(saved)}`)}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="inline-flex items-center rounded-tag bg-warm-light px-2 py-0.5 text-caption font-semibold text-warm-strong">
+                {saved > 0
+                  ? t('coupon_you_save').replace('{amount}', `${offer.currency}${formatPrice(saved)}`)
+                  : t('coupon_applied_tag')}
               </span>
             )}
-          </p>
+          </div>
         )}
-        <p className="text-2xl font-bold leading-tight tabular-nums text-foreground">
-          {offer.currency}
-          {formatPrice(offer.totalPrice)}
+        <p className={cn('flex flex-wrap items-baseline gap-x-2', isRight && 'sm:justify-end')}>
+          {offer.couponApplied && originalTotal && originalTotal > offer.totalPrice && (
+            <span className="text-body tabular-nums text-muted-foreground line-through">
+              {offer.currency}{formatPrice(originalTotal)}
+            </span>
+          )}
+          <span className="text-2xl font-bold leading-tight tabular-nums text-foreground">
+            {offer.currency}{formatPrice(offer.totalPrice)}
+          </span>
         </p>
         <p className="mt-1 text-caption leading-5 tabular-nums text-muted-foreground">
           {t('search_rental_days').replace('{days}', String(rentalDays))} · {t('results_price_per_day').replace('{price}', `${offer.currency}${formatPrice(offer.pricePerDay)}`)}
@@ -218,7 +290,7 @@ export function VehicleGroupCard({ group, lang, rentalDays, buildHref }: Vehicle
           </div>
         </div>
 
-        <div className="flex shrink-0 items-end justify-between gap-4 border-t border-border pt-3 sm:min-w-36 sm:flex-col sm:items-end sm:gap-4 sm:self-stretch sm:justify-center sm:border-0 sm:pt-0 sm:text-right">
+        <div className="flex shrink-0 flex-col gap-3 border-t border-border pt-3 sm:min-w-44 sm:items-end sm:self-stretch sm:justify-center sm:border-0 sm:pt-0 sm:text-right">
           {price(primary)}
           {selectLink(primary, 'md')}
         </div>
@@ -245,20 +317,41 @@ export function VehicleGroupCard({ group, lang, rentalDays, buildHref }: Vehicle
                     {storeLine(offer)}
                     <PolicyList items={getPolicyItems(offer, t)} />
                   </div>
-                  <div className="flex shrink-0 items-center justify-between gap-4">
-                    <p className="text-base font-semibold tabular-nums text-foreground">
-                      {offer.couponApplied && (
-                        <span className="mr-1.5 text-xs font-normal tabular-nums text-muted-foreground line-through">
-                          {offer.currency}
-                          {formatPrice(offer.couponApplied.originalPricePerDay * rentalDays)}
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 sm:justify-end">
+                    {!offer.couponApplied && offer.memberTotalPrice !== undefined ? (
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                        {onUnlockMemberRate && (
+                          <button
+                            type="button"
+                            onClick={onUnlockMemberRate}
+                            className="inline-flex min-h-7 items-center gap-1 rounded-tag bg-brand-deep px-2 py-0.5 text-caption font-semibold text-white hover:opacity-90 cursor-pointer"
+                          >
+                            <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
+                            <span>{t('coupon_member_badge')}</span>
+                          </button>
+                        )}
+                        <span className="text-caption tabular-nums text-muted-foreground line-through">
+                          {offer.currency}{formatPrice(offer.totalPrice)}
                         </span>
-                      )}
-                      {offer.currency}
-                      {formatPrice(offer.totalPrice)}
-                      <span className="ml-1 text-xs font-normal text-muted-foreground">
-                        {t('results_price_per_day').replace('{price}', `${offer.currency}${formatPrice(offer.pricePerDay)}`)}
-                      </span>
-                    </p>
+                        <span className="text-base font-bold tabular-nums text-foreground">
+                          {offer.currency}{formatPrice(offer.memberTotalPrice)}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="text-base font-semibold tabular-nums text-foreground">
+                        {offer.couponApplied && (
+                          <span className="mr-1.5 text-xs font-normal tabular-nums text-muted-foreground line-through">
+                            {offer.currency}
+                            {formatPrice(offer.couponApplied.originalPricePerDay * rentalDays)}
+                          </span>
+                        )}
+                        {offer.currency}
+                        {formatPrice(offer.totalPrice)}
+                        <span className="ml-1 text-xs font-normal text-muted-foreground">
+                          {t('results_price_per_day').replace('{price}', `${offer.currency}${formatPrice(offer.pricePerDay)}`)}
+                        </span>
+                      </p>
+                    )}
                     {selectLink(offer, 'sm')}
                   </div>
                 </li>

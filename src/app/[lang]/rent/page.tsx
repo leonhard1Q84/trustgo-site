@@ -14,7 +14,8 @@ import type { StoreOffer } from '@/modules/rental-search/domain/store-offers';
 import { localQuoteLifetimeMs } from '@/server/demo-mode';
 import { depotDateTime } from '@/modules/rental-search/domain/depot-time';
 import { readCouponChoice } from '@/server/read-coupon-choice';
-import { resolveSearchCoupon } from '@/server/coupon-context';
+import { attachMemberPricePreview, resolveSearchCoupon } from '@/server/coupon-context';
+import { getSearchMemberRateHint } from '@/modules/coupon/domain/member-rate';
 
 // Rolling availability must use the request clock, never a build-time snapshot.
 export const dynamic = 'force-dynamic';
@@ -83,20 +84,25 @@ export default async function RentPage({
 
   // Coupon layer: ?promo= → session discount → best held coupon (SC-003).
   const promoParam = typeof resolvedSearchParams.promo === 'string' ? resolvedSearchParams.promo : undefined;
-  const { resolvedCoupon, mismatched } = offers.length
+  const { resolvedCoupon, mismatched, displayOffers } = offers.length
     ? await readCouponChoice(access => {
       const requested = promoParam || (access && readSessionDiscount(sessionKeyFor(access))?.promotionCode);
+      const trip = {
+        pickupAtMs: Date.parse(depotDateTime(form.pickupDate, form.pickupTime, offers[0].timeZone)),
+        rentalDays,
+      };
       const resolvedCoupon = resolveSearchCoupon({
-        promoParam, access, offers, vehicles: FLEET_VEHICLES,
-        trip: {
-          pickupAtMs: Date.parse(depotDateTime(form.pickupDate, form.pickupTime, offers[0].timeZone)),
-          rentalDays,
-        },
+        promoParam, access, offers, vehicles: FLEET_VEHICLES, trip,
       });
-      return { resolvedCoupon, mismatched: !!requested && requested !== resolvedCoupon?.context.coupon.promotionCode };
+      const displayOffers = resolvedCoupon?.offers
+        ?? (!access?.accountId ? attachMemberPricePreview(offers, FLEET_VEHICLES, trip) : offers);
+      return {
+        resolvedCoupon,
+        mismatched: !!requested && requested !== resolvedCoupon?.context.coupon.promotionCode,
+        displayOffers,
+      };
     })
-    : { resolvedCoupon: undefined, mismatched: false };
-  const displayOffers = resolvedCoupon?.offers ?? offers;
+    : { resolvedCoupon: undefined, mismatched: false, displayOffers: offers };
 
   return (
     <RentalSearchResults
@@ -106,10 +112,14 @@ export default async function RentPage({
       offers={displayOffers}
       couponContext={resolvedCoupon ? {
         names: resolvedCoupon.context.coupon.names,
+        distribution: resolvedCoupon.context.coupon.distribution,
         promotionCode: resolvedCoupon.context.coupon.promotionCode,
+        summary: resolvedCoupon.context.coupon.summary,
+        terms: resolvedCoupon.context.coupon.terms,
         chips: resolvedCoupon.chips,
         signedIn: Boolean(resolvedCoupon.context.userCouponId) || undefined,
       } : undefined}
+      memberRateHint={getSearchMemberRateHint(lang)}
       lang={lang}
       pickupLocation={pickupLocation}
       licenseCountry={form.licenseCountry}

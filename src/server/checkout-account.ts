@@ -1,4 +1,3 @@
-import { grantWelcomePack } from './coupon-store';
 import {checkoutAccountContext, recordCheckoutAccountResult, type RentalAccess} from '@/integrations/fleetedge/local-rental-adapter';
 import {CustomerAccountStore} from './customerAccountStore';
 import {enqueueCustomerAccountNotification} from './customerAccountNotifications';
@@ -18,7 +17,6 @@ export function completeCheckoutAccount(reservationId: string, access: RentalAcc
     const result = CustomerAccountStore.createOrReuseCheckoutAccount({email: context.email,
       consent: context.consent, accountCreationRequestId: context.requestId});
     if (!result.account || result.error) throw new Error('ACCOUNT_CREATION_FAILED');
-    if (result.isNew) grantWelcomePack(result.account.account_id);
     if (result.isNew) enqueueCustomerAccountNotification({notification_type: 'account_created', account: result.account,
       locale: context.consent.locale, idempotency_key: `account-created:${result.account.account_id}`});
     recordCheckoutAccountResult(reservationId, access, 'created');

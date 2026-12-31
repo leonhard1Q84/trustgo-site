@@ -21,7 +21,6 @@ export function getFooterGroups(
       links: [
         link('car-rental', 'footer_destinations'),
         link('locations', 'footer_locations'),
-        link('deals', 'nav_deals'),
         link('help', 'footer_rental_guide'),
         link('help/faq/driver-requirements', 'footer_driver_requirements'),
         link('help/faq/protection-and-liability', 'footer_protection'),

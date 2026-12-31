@@ -7,6 +7,8 @@ import {
 export interface PricedOffer extends StoreOffer {
   totalPrice: number;
   isLowestPrice: boolean;
+  memberTotalPrice?: number;
+  memberDiscountTotal?: number;
 }
 
 /** Vehicle group card: specs once, then every nearby depot offering it (all expanded). */
@@ -42,6 +44,12 @@ export function aggregateVehicleGroups(
         ...o,
         totalPrice: totals[i],
         isLowestPrice: pricesDiffer && totals[i] === lowest,
+        ...(o.memberPreview && o.memberPreview.discountTotal > 0
+          ? {
+            memberDiscountTotal: o.memberPreview.discountTotal,
+            memberTotalPrice: Math.round(Math.max(0, totals[i] - o.memberPreview.discountTotal) * 100) / 100,
+          }
+          : {}),
       })),
     }];
   });

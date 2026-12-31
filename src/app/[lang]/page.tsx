@@ -1,5 +1,5 @@
 import { HomeOfferProvider } from '@/modules/home/ui/home-offers';
-import { recommendOffer } from '@/server/coupon-recommendation';
+import { getSearchMemberRateHint } from '@/modules/coupon/domain/member-rate';
 import React from 'react';
 import Image from 'next/image';
 import type { Metadata } from 'next';
@@ -10,7 +10,6 @@ import { SearchBar } from '@/modules/rental-search/ui/search-bar';
 import { ConfidenceFeatures } from '@/modules/home/ui/confidence-features';
 import { TravelerStories } from '@/modules/home/ui/traveler-stories';
 import { RoadTripInspirations } from '@/modules/home/ui/road-trip-inspirations';
-import { DealsTeaser } from '@/modules/home/ui/deals-teaser';
 
 export const revalidate = 300;
 
@@ -70,7 +69,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
   const dict = getDictionary(lang);
 
   return (
-    <HomeOfferProvider initial={recommendOffer(null, 0, 0)}>
+    <HomeOfferProvider lang={lang} initialMemberRateHint={getSearchMemberRateHint(lang)}>
     <div className="w-full flex flex-col">
       {/* 1. Hero: photo is the protagonist; search card floats on it (PC) or follows it (H5) */}
       <section className="relative w-full lg:h-160">
@@ -110,7 +109,6 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
       {/* 4. Road Trip Inspirations */}
       <RoadTripInspirations lang={lang} dict={dict} />
 
-      <DealsTeaser lang={lang} />
       <FloatingContactWidget lang={lang} />
     </div>
     </HomeOfferProvider>

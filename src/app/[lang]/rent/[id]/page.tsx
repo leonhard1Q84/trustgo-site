@@ -18,7 +18,7 @@ import { buildCancellationPolicy } from '@/modules/rate-details/public-api';
 import { BookingProgressStepper } from '@/modules/reservation/public-api';
 import { RateDetailsView } from './RateDetailsView';
 import { readCouponChoice } from '@/server/read-coupon-choice';
-import { resolveRatePromotionCode } from '@/server/coupon-context';
+import { resolveRateMemberPreview, resolveRatePromotionCode } from '@/server/coupon-context';
 import { depotDateTime } from '@/modules/rental-search/domain/depot-time';
 import { getStoreOffer } from '@/modules/rental-search/domain/store-offers';
 import { getRentalDays } from '@/modules/rental-search/domain/search-form';
@@ -104,6 +104,25 @@ async function RateDetailsPage({
   // Back to results keeps the original search (Page Patterns §4: restore search & filters).
   const resultsQuery = buildSearchQuery(search);
 
+  let memberPreview: { originalTotal: number; memberTotal: number; discountTotal: number } | undefined;
+  if (!trip.coupon && trip.offerId) {
+    const baseOffer = getStoreOffer(trip.offerId);
+    const baseVehicle = getVehicleById(vehicleId);
+    if (baseOffer && baseVehicle) {
+      memberPreview = await readCouponChoice((access) => {
+        if (access?.accountId) return undefined;
+        return resolveRateMemberPreview({
+          offer: baseOffer,
+          vehicle: baseVehicle,
+          trip: {
+            pickupAtMs: Date.parse(trip.pickupDateTime),
+            rentalDays: trip.rentalDays,
+          },
+        });
+      });
+    }
+  }
+
   return (
     <div className="bg-background min-h-dvh">
       <BookingProgressStepper
@@ -127,6 +146,7 @@ async function RateDetailsPage({
           isRefreshed={resolvedSearchParams.refreshed === '1'}
           lang={lang}
           licenseCountry={licenseCountry}
+          memberPreview={memberPreview}
         />
       </div>
     </div>

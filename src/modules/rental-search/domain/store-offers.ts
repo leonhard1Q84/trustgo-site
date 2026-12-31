@@ -25,6 +25,8 @@ export interface StoreOffer {
   inclusions: OfferInclusion[]; // extras included in the rate at no charge
   /** Set server-side when a coupon repriced this line; carries the base rate for the strikethrough. */
   couponApplied?: { originalPricePerDay: number };
+  /** Read-only guest preview of the eligible member rate (never alters guest pricePerDay). */
+  memberPreview?: { pricePerDay: number; discountTotal: number };
 }
 
 export type OfferInclusion = 'additional_driver' | 'gps' | 'winter_tyres';

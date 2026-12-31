@@ -1,22 +1,42 @@
 export type {
+  AppliedCouponContext,
   BookingCouponRef,
-  ClaimableEntry,
-  ClaimState,
   Coupon,
+  CouponAudience,
   CouponBenefit,
+  CouponDistribution,
   CouponQuoteRef,
   CouponScope,
-  DealCampaign,
+  CouponUsageValidity,
+  CouponWindow,
+  MemberRateHint,
+  OfferCouponInput,
   UserCoupon,
   UserCouponStatus,
   WalletEntry,
 } from './domain/types';
-export { COUPON_CATALOG, DEAL_CAMPAIGNS, findCouponByCode, getCampaign, getCampaignSlugForCoupon, getCouponById } from './domain/catalog';
 export {
+  COUPON_CATALOG,
+  findCouponByCode,
+  findCouponByRedemptionCode,
+  getCouponById,
+  getRedemptionCodesForCoupon,
+} from './domain/catalog';
+export {
+  applyCouponToOffers,
+  chooseBestCoupon,
   claimWindowOpen,
+  computeHoldingExpiryMs,
   couponAppliesToOffer,
   couponDailyRate,
   couponDiscountTotal,
-  pickupInUseWindow,
   couponStillUsable,
+  isUnlimitedOffer,
+  pickupInUseWindow,
 } from './domain/evaluation';
+export {
+  activeMemberRates,
+  getSearchMemberRateHint,
+  isMemberRate,
+  memberRateActive,
+} from './domain/member-rate';

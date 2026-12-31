@@ -14,7 +14,6 @@ import {
 } from '@/modules/customer-account/domain/account.rules';
 import {isRouteLanguage} from '@/i18n/locales';
 import {enqueueCustomerAccountNotification} from '@/server/customerAccountNotifications';
-import {grantWelcomePack} from '@/server/coupon-store';
 
 async function handlePOST(request: Request) {
   try {
@@ -125,8 +124,6 @@ async function handlePOST(request: Request) {
     }
 
     if (result.isNew) {
-      // SC-001: the new-customer welcome pack lands in the wallet at registration.
-      grantWelcomePack(result.account.account_id);
       enqueueCustomerAccountNotification({
         notification_type: 'account_created',
         account: result.account,

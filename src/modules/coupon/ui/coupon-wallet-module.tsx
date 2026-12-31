@@ -1,14 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Loader2, Tag } from 'lucide-react';
 import type { RouteLanguage } from '@/i18n/locales';
 import { getTranslation } from '@/i18n/useI18n';
 import { Button } from '@/shared/ui/button';
-import type { ClaimableEntry, UserCouponStatus, WalletEntry } from '../domain/types';
+import type { UserCouponStatus, WalletEntry } from '../domain/types';
 import {
-  claimCouponById,
+  applySessionDiscount,
   CouponServiceError,
   getWallet,
   redeemCouponCode,
@@ -22,13 +22,6 @@ const STATUS_KEYS: Record<UserCouponStatus, string> = {
   used: 'coupon_status_used',
   expired: 'coupon_status_expired',
   invalid: 'coupon_status_invalid',
-};
-
-const CLAIM_STATE_KEYS: Record<ClaimableEntry['state'], string> = {
-  claimable: 'coupon_claim_cta',
-  claimed: 'coupon_claimed',
-  sold_out: 'coupon_sold_out',
-  closed: 'coupon_closed',
 };
 
 function errorKey(error: unknown) {
@@ -45,8 +38,9 @@ function errorKey(error: unknown) {
   return 'coupon_error_generic';
 }
 
-/** "My Coupons" account module (SPEC §3.8): holdings + redeem + claimable catalog. */
+/** "My Coupons" account module: redeemed promotion codes + redemption input (member rates auto-apply at search). */
 export function CouponWalletModule({ lang }: { lang: RouteLanguage }) {
+  const router = useRouter();
   const t = (k: string) => getTranslation(k, lang);
   const [wallet, setWallet] = useState<WalletPayload | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -56,7 +50,7 @@ export function CouponWalletModule({ lang }: { lang: RouteLanguage }) {
 
   const reload = useCallback(() => {
     getWallet()
-      .then(({ held, claimable }) => setWallet({ held, claimable }))
+      .then(({ held }) => setWallet({ held }))
       .catch(() => setLoadFailed(true));
   }, []);
 
@@ -68,9 +62,9 @@ export function CouponWalletModule({ lang }: { lang: RouteLanguage }) {
     setBusy('redeem');
     setNotice(null);
     try {
-      const { coupon } = await redeemCouponCode(trimmed);
+      await redeemCouponCode(trimmed);
       setCode('');
-      setNotice({ tone: 'ok', text: t(coupon.distribution === 'deal' ? 'coupon_campaign_applied_detail' : 'coupon_redeem_success') });
+      setNotice({ tone: 'ok', text: t('coupon_redeem_success') });
       reload();
     } catch (cause) {
       setNotice({ tone: 'error', text: t(errorKey(cause)) });
@@ -78,18 +72,17 @@ export function CouponWalletModule({ lang }: { lang: RouteLanguage }) {
     setBusy(null);
   };
 
-  const claim = async (entry: ClaimableEntry) => {
+  const applyAndSearch = async (entry: WalletEntry) => {
     if (busy) return;
-    setBusy(entry.coupon.couponId);
+    setBusy(entry.holding.userCouponId);
     setNotice(null);
     try {
-      await claimCouponById(entry.coupon.couponId);
-      setNotice({ tone: 'ok', text: t('coupon_redeem_success') });
-      reload();
+      await applySessionDiscount(entry.coupon.promotionCode);
+      router.push(`/${lang}#rental-search`);
     } catch (cause) {
       setNotice({ tone: 'error', text: t(errorKey(cause)) });
+      setBusy(null);
     }
-    setBusy(null);
   };
 
   const statusBadge = (entry: WalletEntry) => ({
@@ -108,7 +101,6 @@ export function CouponWalletModule({ lang }: { lang: RouteLanguage }) {
         <p className="mt-1 text-body text-foreground-secondary">{t('coupon_wallet_subtitle')}</p>
       </header>
 
-      {/* Redeem a code (BR-011/SC-002) */}
       <section aria-label={t('coupon_redeem_title')} className="rounded-card border border-border bg-background p-4 sm:p-5">
         <h3 className="text-body font-semibold text-foreground">{t('coupon_redeem_title')}</h3>
         <div className="mt-3 flex gap-2">
@@ -118,28 +110,27 @@ export function CouponWalletModule({ lang }: { lang: RouteLanguage }) {
             onKeyDown={(event) => { if (event.key === 'Enter') void redeem(); }}
             placeholder={t('coupon_redeem_placeholder')}
             autoComplete="off"
-            className="h-11 min-w-0 flex-1 rounded-control border border-border-strong bg-background px-3 text-sm tracking-wide focus:border-foreground focus:outline-none"
+            className="h-11 min-w-0 flex-1 rounded-control border border-border-strong bg-background px-3 text-body tracking-wide focus:border-foreground focus:outline-none"
           />
           <Button type="button" onClick={() => void redeem()} disabled={busy !== null || !code.trim()}>
             {busy === 'redeem' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : t('coupon_redeem_cta')}
           </Button>
         </div>
         {notice && (
-          <p role="status" className={`mt-2 text-sm ${notice.tone === 'error' ? 'text-destructive' : 'text-success'}`}>
+          <p role="status" className={`mt-2 text-body ${notice.tone === 'error' ? 'text-destructive' : 'text-success'}`}>
             {notice.text}
           </p>
         )}
       </section>
 
-      {/* Held coupons */}
       <section aria-label={t('coupon_wallet_held')} className="space-y-3">
         <h3 className="text-body font-semibold text-foreground">{t('coupon_wallet_held')}</h3>
         {!wallet ? (
-          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 py-6 text-body text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           </div>
         ) : wallet.held.length === 0 ? (
-          <p className="rounded-card border border-border bg-muted px-4 py-5 text-sm text-foreground-secondary">
+          <p className="rounded-card border border-border bg-muted px-4 py-5 text-body text-foreground-secondary">
             {t('coupon_wallet_empty')}
           </p>
         ) : (
@@ -148,12 +139,19 @@ export function CouponWalletModule({ lang }: { lang: RouteLanguage }) {
               key={entry.holding.userCouponId}
               coupon={entry.coupon}
               lang={lang}
+              expiresAtMs={entry.holding.expires}
               badge={statusBadge(entry)}
               action={entry.holding.status === 'active' ? (
-                <Button type="button" size="sm" className="min-h-11 rounded-control px-4 text-body" asChild>
-                  <Link href={`/${lang}/offer?id=${entry.coupon.couponId}`}>
-                    {t('coupon_use_now')}
-                  </Link>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="min-h-11 rounded-control px-4 text-body"
+                  disabled={busy !== null}
+                  onClick={() => void applyAndSearch(entry)}
+                >
+                  {busy === entry.holding.userCouponId
+                    ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    : t('coupon_use_now')}
                 </Button>
               ) : undefined}
             />
@@ -161,39 +159,8 @@ export function CouponWalletModule({ lang }: { lang: RouteLanguage }) {
         )}
       </section>
 
-      {/* Claimable catalog (non-deal templates still open) */}
-      {wallet && wallet.claimable.filter((entry) => entry.state !== 'closed').length > 0 && (
-        <section aria-label={t('coupon_wallet_claimable')} className="space-y-3">
-          <h3 className="text-body font-semibold text-foreground">{t('coupon_wallet_claimable')}</h3>
-          {wallet.claimable.filter((entry) => entry.state !== 'closed').map((entry) => (
-            <CouponCard
-              key={entry.coupon.couponId}
-              coupon={entry.coupon}
-              lang={lang}
-              badge={entry.state === 'claimed'
-                ? { label: t('coupon_claimed'), tone: 'promo' }
-                : entry.state === 'sold_out'
-                  ? { label: t('coupon_sold_out'), tone: 'muted' }
-                  : undefined}
-              action={entry.state === 'claimable' ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => void claim(entry)}
-                  disabled={busy !== null}
-                >
-                  {busy === entry.coupon.couponId
-                    ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    : t(CLAIM_STATE_KEYS[entry.state])}
-                </Button>
-              ) : undefined}
-            />
-          ))}
-        </section>
-      )}
-
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+      <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
+        <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         {t('coupon_one_per_booking')}
       </p>
     </div>

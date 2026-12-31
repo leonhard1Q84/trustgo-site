@@ -435,6 +435,8 @@ test('paid cancellation refunds only the actual online payment and tracks settle
   const booking = rental.createReservation(request, actor);
   const paid = rental.payBooking(booking.confirmationCode, key(), actor);
   const estimate = rental.previewCancellation(booking.confirmationCode, actor);
+  const formatter = new Intl.NumberFormat('zh-Hant', { style: 'currency', currency: estimate.currency });
+  assert.equal(formatter.resolvedOptions().currency, 'USD');
   assert.equal(estimate.refundAmount, paid.paidAmount);
   const cancelled = rental.cancelReservation(booking.confirmationCode, { reason: 'bm_reason_plans', version: estimate.version, idempotencyKey: key() }, actor);
   assert.equal(cancelled.refundStatus, 'processing');
@@ -544,14 +546,16 @@ async function checkApi() {
         currentAccount = account;
         jar.clear();
         await coupons.redeemCouponCode('GOTRAVEL20');
-        const home = () => coupons.getRecommendation('rentalDays=3');
+        const home = () => coupons.getHomeCouponContext('zh');
         assert.equal((await home()).selected.promotionCode, 'TG20');
+        assert.ok((await home()).memberRateHint);
         await coupons.clearSessionDiscount();
         await coupons.clearSessionDiscount();
-        assert.equal((await home()).selected, undefined);
+        assert.equal((await home()).selected, null);
         assert.equal((await coupons.getSessionDiscount()).discount, null);
-        const { applicable } = await coupons.getEligibleCoupons({ rentalDays: 4 });
+        const { applicable, memberRateActive } = await coupons.getEligibleCoupons({ rentalDays: 4 });
         assert.ok(applicable.some(({ coupon }) => coupon.promotionCode === 'TG20'));
+        assert.equal(memberRateActive, Boolean(account));
         await coupons.applySessionDiscount('TG20');
         assert.equal((await home()).selected.promotionCode, 'TG20');
       }

@@ -1,12 +1,9 @@
-import type {
-  ClaimableEntry,
-  Coupon,
-  WalletEntry,
-} from '../domain/types';
+import type { RouteLanguage } from '@/i18n/locales';
+import type { Coupon, MemberRateHint, WalletEntry } from '../domain/types';
 
 /**
- * Browser-side coupon service client (SPEC §8). Mirrors the /api/coupons
- * catch-all; the server stays the source of truth for holdings and discounts.
+ * Browser-side promotion code & member rate client.
+ * Mirrors the /api/coupons catch-all; the server stays the source of truth.
  */
 
 export type CouponErrorCode =
@@ -40,7 +37,6 @@ async function couponRequest<T>(
       method,
       credentials: 'same-origin',
       cache: 'no-store',
-      // The rental API requires JSON headers on every mutation, including bodyless DELETE.
       headers: method === 'GET' ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
@@ -60,7 +56,6 @@ async function couponRequest<T>(
 
 export interface WalletPayload {
   held: WalletEntry[];
-  claimable: ClaimableEntry[];
 }
 
 /** 401 when signed out — callers treat it as "wallet unavailable". */
@@ -70,7 +65,7 @@ export function getWallet() {
 
 export interface EligiblePayload {
   applicable: { coupon: Coupon }[];
-  claimable: Coupon[];
+  memberRateActive: boolean;
 }
 
 export function getEligibleCoupons(input: {
@@ -88,16 +83,12 @@ export function getEligibleCoupons(input: {
   return couponRequest<EligiblePayload & { success: boolean }>(`eligible?${params}`);
 }
 
-export function claimCouponById(couponId: string, select = false, invitation = false) {
-  return couponRequest<{ success: boolean; coupon: Coupon }>(invitation ? 'invitation' : 'claim', 'POST', { couponId, select });
-}
-
-/** Redeem a typed code — saves to the wallet when signed in, else session-only. */
+/** Redeem a customer-facing promotion code — saves to wallet when signed in, else session-only. */
 export function redeemCouponCode(code: string) {
   return couponRequest<{ success: boolean; coupon: Coupon }>('redeem', 'POST', { code });
 }
 
-/** Apply a session-level discount for the current search context (BR-012). */
+/** Select a previously redeemed promotion code for the current search context. */
 export function applySessionDiscount(code: string) {
   return couponRequest<{ success: boolean; coupon: Coupon }>('session-discount', 'POST', { code });
 }
@@ -110,12 +101,11 @@ export function getSessionDiscount() {
   return couponRequest<{ success: boolean; discount: Coupon | null }>('session-discount');
 }
 
-export interface HomeOffer {
-  selected?: Coupon;
-  offer: Coupon | null;
-  destination?: string;
+export interface HomeCouponContext {
+  selected: Coupon | null;
+  memberRateHint: MemberRateHint | null;
 }
 
-export function getRecommendation(params: string) {
-  return couponRequest<HomeOffer>('recommendation?' + params);
+export function getHomeCouponContext(lang: RouteLanguage) {
+  return couponRequest<HomeCouponContext & { success: boolean }>(`home-context?lang=${encodeURIComponent(lang)}`);
 }

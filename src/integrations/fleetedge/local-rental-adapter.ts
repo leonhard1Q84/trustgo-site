@@ -24,6 +24,7 @@ import { getStoreByCode } from '@/modules/destination-search/store-directory';
 import { readDemoQuote, signDemoQuote, type DemoQuote } from './demo-quote';
 import { findCouponByCode } from '@/modules/coupon/domain/catalog';
 import { couponAppliesToOffer, couponDailyRate, couponDiscountTotal } from '@/modules/coupon/domain/evaluation';
+import { isMemberRate, memberRateActive } from '@/modules/coupon/domain/member-rate';
 import type { CouponQuoteRef } from '@/modules/coupon/domain/types';
 import { sessionKeyFor, markCouponInUse, markCouponUsed, releaseCouponFromBooking } from '@/server/coupon-store';
 
@@ -113,21 +114,29 @@ function buildRateDetails(form: SearchFormState, offerId: string, lang: RouteLan
     rateCheckedAt: new Date(checkedAt).toISOString(),
   };
   const vehicle = applyOfferToVehicle(base, offer, routeToLanguage(lang));
-  // rateQualifier.promotionCode: reprice this offer line through the bound coupon.
+  // Single channel-control strategy code: reprice this offer line only when strictly cheaper.
   const coupon = findCouponByCode(promotionCode);
   if (coupon && couponAppliesToOffer(coupon,
     { offerId: offer.offerId, storeCode: offer.storeCode, vehicleId: offer.vehicleId, segment: base.segment },
     { pickupAtMs: Date.parse(pickup), rentalDays: trip.rentalDays })) {
-    const ref: CouponQuoteRef = {
-      couponId: coupon.couponId, promotionCode: coupon.promotionCode,
-      names: coupon.names, benefitLabels: coupon.benefitLabels,
-      originalPricePerDay: vehicle.pricePerDay,
-      benefitType: coupon.benefitType, perk: coupon.benefit.perk,
-    };
-    vehicle.pricePerDay = coupon.benefit.amountOff
-      ? Math.max(0, vehicle.pricePerDay - coupon.benefit.amountOff / trip.rentalDays)
+    const discountedPrice = coupon.benefit.amountOff
+      ? Math.round(Math.max(0, vehicle.pricePerDay - coupon.benefit.amountOff / trip.rentalDays) * 100) / 100
       : couponDailyRate(coupon, vehicle.pricePerDay);
-    trip.coupon = ref;
+    if (discountedPrice < vehicle.pricePerDay) {
+      const ref: CouponQuoteRef = {
+        couponId: coupon.couponId,
+        distribution: coupon.distribution,
+        audience: coupon.audience,
+        promotionCode: coupon.promotionCode,
+        names: coupon.names,
+        benefitLabels: coupon.benefitLabels,
+        summary: coupon.summary,
+        terms: coupon.terms,
+        originalPricePerDay: vehicle.pricePerDay,
+      };
+      vehicle.pricePerDay = discountedPrice;
+      trip.coupon = ref;
+    }
   }
   return { vehicle, trip, search: form };
 }
@@ -295,7 +304,6 @@ export function createReservation(input: CreateReservationInput, access: RentalA
     return readBooking(previous.bookingId, access);
   }
   const { vehicle, trip, search } = getRateDetails(input.rateDetailsId);
-  if (trip.coupon?.perk === 'gps' && equipment.gpsNavigation) throw new RentalError('invalid_request', 400);
   // Recheck time and sellability at Reserve, even while the quote TTL is valid.
   if (Date.parse(trip.pickupDateTime) <= Date.now()) throw new RentalError('rate_unavailable', 409);
   if (!getAvailableStoreOffers(search).some(offer => offer.offerId === trip.offerId)) {
@@ -316,19 +324,27 @@ export function createReservation(input: CreateReservationInput, access: RentalA
     insurance, equipment, pricing, paymentTransactionId: '', paymentStatus: 'unpaid', paidAmount: 0,
     createdAt: new Date().toISOString(), paymentDeadline: new Date(Math.min(Date.now() + HOLD_TTL, Date.parse(trip.pickupDateTime))).toISOString(),
     accountCreationStatus: accountConsent ? 'pending' : 'not_requested' };
-  // The quote's coupon rides into the reservation; a held coupon locks to it (SC-005).
+  // The quote's offer rides into the reservation; member rates re-verify session, promo codes lock holdings.
   if (trip.coupon) {
     const template = findCouponByCode(trip.coupon.promotionCode);
     if (!template) throw new RentalError('rate_expired', 410);
-    const held = template.distribution === 'deal' ? undefined
-      : markCouponInUse(sessionKeyFor(access), template.couponId, confirmationCode);
-    if (template.distribution !== 'deal' && !held) throw new RentalError('rate_expired', 410);
-    booking.coupon = {
-      ...trip.coupon,
-      userCouponId: held?.userCouponId,
-      discountAmount: couponDiscountTotal(template,
-        trip.coupon.originalPricePerDay, trip.rentalDays),
-    };
+    if (isMemberRate(template)) {
+      if (!access.accountId || !memberRateActive(template)) {
+        throw new RentalError('rate_expired', 410);
+      }
+      booking.coupon = {
+        ...trip.coupon,
+        discountAmount: couponDiscountTotal(template, trip.coupon.originalPricePerDay, trip.rentalDays),
+      };
+    } else {
+      const held = markCouponInUse(sessionKeyFor(access), template.couponId, confirmationCode);
+      if (!held) throw new RentalError('rate_expired', 410);
+      booking.coupon = {
+        ...trip.coupon,
+        userCouponId: held.userCouponId,
+        discountAmount: couponDiscountTotal(template, trip.coupon.originalPricePerDay, trip.rentalDays),
+      };
+    }
   }
   const expires = Date.now() + RETENTION;
   state.bookings.set(confirmationCode, { booking, owner: { ...access }, authorized: new Set(), expires, accountConsent });

@@ -150,7 +150,7 @@ export function BookingDetailsSidebar({ booking }: BookingDetailsSidebarProps) {
               {booking.coupon && (
                 <div className="flex items-center justify-between">
                   <span className="truncate">
-                    {t('coupon_booking_line')} · {booking.coupon.names[routeToLanguage(routeLang)] ?? booking.coupon.names.EN}
+                    {t(booking.coupon.distribution === 'deal' ? 'coupon_member_line_label' : 'coupon_booking_line')} · {booking.coupon.names[routeToLanguage(routeLang)] ?? booking.coupon.names.EN}
                   </span>
                   <span className="font-medium text-warm-strong tabular-nums">
                     {booking.coupon.discountAmount > 0

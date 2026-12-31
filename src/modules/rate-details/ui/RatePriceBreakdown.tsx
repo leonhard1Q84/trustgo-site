@@ -7,7 +7,6 @@ import { routeToLanguage, type RouteLanguage } from '@/i18n/locales';
 import type { FleetVehicle } from '@/modules/rental-search/domain/fleet-data';
 import type { RatePricingBreakdown, RentalTripDetails } from '../domain/types';
 import { getEquipmentChargeLines, type SpecialEquipmentSelection } from '../domain/equipment';
-import type { CouponPerk } from '@/modules/coupon/domain/types';
 
 interface RatePriceBreakdownProps {
   vehicle: FleetVehicle;
@@ -62,12 +61,6 @@ function PriceLine({
   );
 }
 
-const PERK_LABEL_KEYS: Record<CouponPerk, string> = {
-  additional_driver: 'rs_filter_free_additional_driver',
-  gps: 'rs_filter_free_gps',
-  winter_tyres: 'rs_filter_winter_tyres',
-};
-
 export function RatePriceBreakdown({
   vehicle,
   trip,
@@ -105,14 +98,8 @@ export function RatePriceBreakdown({
           />
           {coupon && (pricing.couponDiscount ?? 0) > 0 && (
             <PriceLine
-              label={`${t('coupon_line_label')} · ${couponName}`}
+              label={`${t(coupon.distribution === 'deal' ? 'coupon_member_line_label' : 'coupon_line_label')} · ${couponName}`}
               amount={`−${money(pricing.couponDiscount!)}`}
-            />
-          )}
-          {coupon?.perk && (
-            <PriceLine
-              label={`${t('coupon_perk_included')} · ${couponName}`}
-              amount={t(PERK_LABEL_KEYS[coupon.perk])}
             />
           )}
           <PriceLine

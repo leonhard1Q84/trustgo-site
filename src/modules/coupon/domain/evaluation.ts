@@ -1,9 +1,10 @@
 import type { FleetVehicle } from '@/modules/rental-search/domain/fleet-data';
 import type { StoreOffer } from '@/modules/rental-search/domain/store-offers';
-import type { Coupon, OfferCouponInput } from './types';
+import type { Coupon, CouponWindow, OfferCouponInput } from './types';
 
 /**
- * Trip/offer suitability and benefit math (SPEC §4 BR-003/004/005).
+ * Trip/offer suitability and benefit math.
+ * Supports both finite windows and open-ended (`unlimited`) member rates.
  * All checks run on the service clock; nothing here trusts the client.
  */
 
@@ -13,20 +14,54 @@ export interface TripCouponInput {
   rentalDays: number;
 }
 
+function inWindow(window: CouponWindow, instantMs: number): boolean {
+  const start = Date.parse(window.start);
+  if (!Number.isFinite(start) || instantMs < start) return false;
+  if (!window.end) return true;
+  const end = Date.parse(window.end);
+  return Number.isFinite(end) && instantMs <= end;
+}
+
+export function isUnlimitedOffer(coupon: Coupon): boolean {
+  return coupon.usageValidity?.type === 'unlimited' || !coupon.useByPickup.end;
+}
+
 export function claimWindowOpen(coupon: Coupon, now = Date.now()): boolean {
-  return !coupon.withdrawn
-    && Date.parse(coupon.claimWindow.start) <= now
-    && now <= Date.parse(coupon.claimWindow.end);
+  return !coupon.withdrawn && inWindow(coupon.claimWindow, now);
 }
 
 export function pickupInUseWindow(coupon: Coupon, pickupAtMs: number): boolean {
-  return Date.parse(coupon.useByPickup.start) <= pickupAtMs
-    && pickupAtMs <= Date.parse(coupon.useByPickup.end);
+  if (coupon.usageValidity?.type === 'fixed') {
+    const start = Date.parse(coupon.usageValidity.start);
+    const end = Date.parse(coupon.usageValidity.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
+    return start <= pickupAtMs && pickupAtMs <= end && inWindow(coupon.useByPickup, pickupAtMs);
+  }
+  return inWindow(coupon.useByPickup, pickupAtMs);
 }
 
-/** Whether the coupon may still apply to a *future* booking (release test, BR-007). */
+/** Whether the coupon may still apply to a future booking (release check). */
 export function couponStillUsable(coupon: Coupon, now = Date.now()): boolean {
-  return !coupon.withdrawn && now <= Date.parse(coupon.useByPickup.end);
+  if (coupon.withdrawn) return false;
+  if (coupon.usageValidity?.type === 'unlimited') {
+    return !coupon.useByPickup.end || now <= Date.parse(coupon.useByPickup.end);
+  }
+  if (!coupon.useByPickup.end) return true;
+  return now <= Date.parse(coupon.useByPickup.end);
+}
+
+/** Computes holding expiry timestamp (ms) when a promotion code is redeemed. */
+export function computeHoldingExpiryMs(coupon: Coupon, claimedAtMs: number): number | undefined {
+  const validity = coupon.usageValidity;
+  if (validity?.type === 'unlimited') return undefined;
+  if (validity?.type === 'relative') {
+    return claimedAtMs + Math.max(1, validity.days) * 86_400_000;
+  }
+  if (validity?.type === 'fixed') {
+    const end = Date.parse(validity.end);
+    return Number.isFinite(end) ? end : undefined;
+  }
+  return coupon.useByPickup.end ? Date.parse(coupon.useByPickup.end) : undefined;
 }
 
 export interface OfferCouponScopeInput extends OfferCouponInput {
@@ -50,18 +85,15 @@ export function couponAppliesToOffer(
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-/** Discounted daily rate for a discount coupon; benefit-type coupons keep the rate. */
+/** Discounted daily rate for percentage coupons; flat amounts apply at subtotal level. */
 export function couponDailyRate(coupon: Coupon, basePricePerDay: number): number {
   if (coupon.benefit.percentOff) {
     return round2(Math.max(0, basePricePerDay * (1 - coupon.benefit.percentOff / 100)));
   }
-  if (coupon.benefit.amountOff) {
-    return basePricePerDay; // flat amount is subtracted at subtotal level, not daily
-  }
   return basePricePerDay;
 }
 
-/** Total rate-subtotal discount for a trip, e.g. $20 flat or 15% of the rate. */
+/** Total rate-subtotal discount for a trip, e.g. $20 flat or 10% of the rate. */
 export function couponDiscountTotal(
   coupon: Coupon,
   basePricePerDay: number,
@@ -76,25 +108,14 @@ export function couponDiscountTotal(
   return 0;
 }
 
-/**
- * Benefit estimate used to pick "the most valuable single coupon" (BR-005):
- * price coupons score their subtotal saving; perks have no implied cash value. Ties go to the coupon
- * whose use window ends first.
- */
-export function couponBenefitScore(coupon: Coupon, basePricePerDay: number, rentalDays: number): number {
-  if (coupon.benefitType === 'benefit') return 0;
-  return couponDiscountTotal(coupon, basePricePerDay, rentalDays);
-}
-
 export interface CouponOfferMatch {
   offerId: string;
   originalPricePerDay: number;
   pricePerDay: number;
   discountTotal: number;
-  perk?: Coupon['benefit']['perk'];
 }
 
-/** Evaluate one coupon against every offer line; only in-scope offers match. */
+/** Evaluate one coupon against every offer line; only strictly cheaper offers match. */
 export function matchCouponToOffers(
   coupon: Coupon,
   offers: OfferCouponScopeInput[],
@@ -106,20 +127,30 @@ export function matchCouponToOffers(
   return offers.flatMap((offer) => {
     const base = basePrices.get(offer.offerId);
     if (base === undefined || !couponAppliesToOffer(coupon, offer, trip)) return [];
+    const discountTotal = couponDiscountTotal(coupon, base, trip.rentalDays);
+    if (discountTotal <= 0) return [];
     const pricePerDay = coupon.benefit.amountOff
-      ? Math.max(0, base - coupon.benefit.amountOff / Math.max(1, trip.rentalDays))
+      ? round2(Math.max(0, base - coupon.benefit.amountOff / Math.max(1, trip.rentalDays)))
       : couponDailyRate(coupon, base);
+    if (pricePerDay >= base) return [];
     return [{
       offerId: offer.offerId,
       originalPricePerDay: base,
       pricePerDay,
-      discountTotal: couponDiscountTotal(coupon, base, trip.rentalDays),
-      perk: coupon.benefit.perk,
+      discountTotal,
     }];
   });
 }
 
-/** BR-005: at most one coupon per pricing context; best benefit wins, earliest expiry on ties. */
+function expiryRank(coupon: Coupon): number {
+  if (coupon.usageValidity?.type === 'unlimited' || !coupon.useByPickup.end) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const end = Date.parse(coupon.useByPickup.end);
+  return Number.isFinite(end) ? end : Number.POSITIVE_INFINITY;
+}
+
+/** At most one offer per pricing context; highest saving wins, earliest expiry breaks ties. */
 export function chooseBestCoupon(
   coupons: Coupon[],
   offers: OfferCouponScopeInput[],
@@ -127,26 +158,20 @@ export function chooseBestCoupon(
   trip: TripCouponInput,
   now = Date.now(),
 ): { coupon: Coupon; matches: CouponOfferMatch[] } | undefined {
-  let best: { coupon: Coupon; matches: CouponOfferMatch[]; score: number } | undefined;
+  let best: { coupon: Coupon; matches: CouponOfferMatch[]; score: number; rank: number } | undefined;
   for (const coupon of coupons) {
     const matches = matchCouponToOffers(coupon, offers, basePrices, trip, now);
     if (!matches.length) continue;
-    const score = Math.max(...matches.map((m) =>
-      m.discountTotal > 0 ? m.discountTotal : couponBenefitScore(coupon, m.originalPricePerDay, trip.rentalDays)));
-    if (!best || score > best.score
-      || (score === best.score && Date.parse(coupon.useByPickup.end) < Date.parse(best.coupon.useByPickup.end))) {
-      best = { coupon, matches, score };
+    const score = Math.max(...matches.map((m) => m.discountTotal));
+    const rank = expiryRank(coupon);
+    if (!best || score > best.score || (score === best.score && rank < best.rank)) {
+      best = { coupon, matches, score, rank };
     }
   }
   return best && { coupon: best.coupon, matches: best.matches };
 }
 
-/**
- * Produce the priced offer list for a resolved coupon: matching offers get a
- * discounted `pricePerDay`, an `originalPricePerDay` marker for the
- * strikethrough, and any perk as an included extra. Non-matching offers stay
- * at the base rate (AC-COUPON-003).
- */
+/** Apply a resolved offer to sellable offer lines with strikethrough markers. */
 export function applyCouponToOffers(
   offers: StoreOffer[],
   vehicles: FleetVehicle[],
@@ -159,7 +184,12 @@ export function applyCouponToOffers(
   const matches = new Map(
     matchCouponToOffers(
       coupon,
-      offers.map((offer) => ({ offerId: offer.offerId, storeCode: offer.storeCode, vehicleId: offer.vehicleId, segment: segments.get(offer.vehicleId) ?? '' })),
+      offers.map((offer) => ({
+        offerId: offer.offerId,
+        storeCode: offer.storeCode,
+        vehicleId: offer.vehicleId,
+        segment: segments.get(offer.vehicleId) ?? '',
+      })),
       basePrices,
       trip,
       now,
@@ -168,14 +198,10 @@ export function applyCouponToOffers(
   return offers.map((offer) => {
     const match = matches.get(offer.offerId);
     if (!match) return offer;
-    const discounted: StoreOffer = {
+    return {
       ...offer,
       pricePerDay: match.pricePerDay,
       couponApplied: { originalPricePerDay: match.originalPricePerDay },
     };
-    if (match.perk && !discounted.inclusions.includes(match.perk)) {
-      discounted.inclusions = [...discounted.inclusions, match.perk];
-    }
-    return discounted;
   });
 }

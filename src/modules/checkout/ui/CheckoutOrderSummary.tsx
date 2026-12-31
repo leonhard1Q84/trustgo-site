@@ -131,7 +131,7 @@ export function CheckoutOrderSummary({
               <span className="flex min-w-0 items-center gap-1.5">
                 <Tag className="h-3.5 w-3.5 shrink-0 text-warm-strong" aria-hidden="true" />
                 <span className="truncate">
-                  {t('coupon_booking_line')} · {trip.coupon.names[routeToLanguage(activeLang as RouteLanguage)] ?? trip.coupon.names.EN}
+                  {t(trip.coupon.distribution === 'deal' ? 'coupon_member_line_label' : 'coupon_booking_line')} · {trip.coupon.names[routeToLanguage(activeLang as RouteLanguage)] ?? trip.coupon.names.EN}
                 </span>
               </span>
               {(couponDiscount ?? 0) > 0 && (
