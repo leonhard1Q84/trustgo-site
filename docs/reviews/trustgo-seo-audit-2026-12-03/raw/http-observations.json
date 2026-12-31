@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-03",
+  "demo_host": "https://trustgo-rental.vercel.app",
+  "en": {
+    "status": 200,
+    "canonical": "https://trustgo.rentals/en"
+  },
+  "sitemap": {
+    "status": 200,
+    "loc_count": 275,
+    "hosts": [
+      "trustgo.rentals"
+    ]
+  },
+  "robots_status": 200,
+  "tokyo_with_slash": {
+    "status": 308,
+    "location": "/en/car-rental/japan/tokyo"
+  },
+  "tokyo_without_slash": {
+    "status": 200,
+    "sample_copy": "Cancel or change most bookings for free up to 48 hours before pick-up",
+    "reviews_in_markup": 58
+  },
+  "canonical_host_https": "curl exit 35, no HTTP response; see independent DNS responses"
+}

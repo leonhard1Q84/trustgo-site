@@ -1,0 +1,182 @@
+{
+  "meta": {
+    "url": "https://trustgo-rental.vercel.app",
+    "domain": "trustgo.rentals",
+    "audit_date": "2026-12-03",
+    "pages_crawled": 0,
+    "local_prerendered_localized_responses": 495,
+    "sitemap_urls": 275,
+    "data_sources": [
+      "local production HTML and XML",
+      "HTTP spot checks",
+      "public DNS"
+    ]
+  },
+  "summary": {
+    "health_score": null,
+    "business_type": "租车预订",
+    "top_findings": [
+      "规范域名 NXDOMAIN",
+      "公开权益与费率规则冲突",
+      "城市评分、报价需核对底账",
+      "索引和规范地址不一致"
+    ]
+  },
+  "categories": [],
+  "limitations": [
+    "线上批量爬虫被代理 DNS 阻断",
+    "未测实际收录、排名、真实用户性能、外链和 AI 引用"
+  ],
+  "keyword_opportunities": {
+    "data_source": "inferred from local page content",
+    "items": [
+      {
+        "keyword": "Haneda Airport car rental shuttle",
+        "page_type": "门店",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Narita Airport rental car pickup",
+        "page_type": "门店",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Kansai Airport rental car return",
+        "page_type": "门店",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Naha Airport car rental pickup",
+        "page_type": "门店",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Fukuoka Airport rental car pickup",
+        "page_type": "门店",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Taoyuan Airport car rental pickup",
+        "page_type": "门店",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Tokyo airport vs station car rental",
+        "page_type": "城市",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Osaka Kansai vs Namba car rental",
+        "page_type": "城市",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Kaohsiung airport vs HSR car rental",
+        "page_type": "城市",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Langkawi airport vs jetty car rental",
+        "page_type": "城市",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Japan car rental driver licence translation",
+        "page_type": "帮助",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Japan car rental deposit credit card",
+        "page_type": "帮助",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "car rental flight delay no-show",
+        "page_type": "帮助",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "car rental cancellation deadline time zone",
+        "page_type": "帮助",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "Fukuoka Itoshima Karatsu 3 day road trip",
+        "page_type": "攻略",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      },
+      {
+        "keyword": "East Hokkaido 15 day winter road trip",
+        "page_type": "攻略",
+        "search_volume": null,
+        "difficulty_score": null,
+        "current_position": null
+      }
+    ]
+  },
+  "paa_and_questions": {
+    "data_source": "local help topics",
+    "items": [
+      {
+        "question": "What should I do if my flight is delayed?",
+        "source_type": "inferred_question"
+      },
+      {
+        "question": "What card do I need for the deposit?",
+        "source_type": "inferred_question"
+      }
+    ]
+  },
+  "assistant_visibility": {
+    "method": "unmeasured",
+    "queries": []
+  },
+  "fix_kit": {
+    "fixes_dir": "fixes/",
+    "unconfirmed_facts": [
+      "运营评价底账、门店照片、FE 可售起价、吉隆坡营业状态"
+    ],
+    "files": [
+      {
+        "filename": "metadata.csv",
+        "type": "csv",
+        "ready_to_paste": false
+      },
+      {
+        "filename": "copy.md",
+        "type": "md",
+        "ready_to_paste": false
+      }
+    ]
+  }
+}
