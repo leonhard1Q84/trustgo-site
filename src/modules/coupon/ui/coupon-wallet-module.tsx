@@ -85,10 +85,25 @@ export function CouponWalletModule({ lang }: { lang: RouteLanguage }) {
     }
   };
 
-  const statusBadge = (entry: WalletEntry) => ({
-    label: t(STATUS_KEYS[entry.holding.status]),
-    tone: entry.holding.status === 'active' ? 'promo' as const : 'muted' as const,
-  });
+  const cardTone = (status: UserCouponStatus) => (
+    status === 'active' ? 'active' as const : status === 'in_use' ? 'in_use' as const : 'muted' as const
+  );
+
+  const statusOrder = (status: UserCouponStatus) => (
+    status === 'active' ? 0 : status === 'in_use' ? 1 : 2
+  );
+
+  const statusBadge = (entry: WalletEntry) => {
+    if (entry.holding.status === 'active') return undefined;
+    return {
+      label: t(STATUS_KEYS[entry.holding.status]),
+      tone: entry.holding.status === 'in_use' ? 'info' as const : 'muted' as const,
+    };
+  };
+
+  const sortedHeld = wallet
+    ? [...wallet.held].sort((a, b) => statusOrder(a.holding.status) - statusOrder(b.holding.status))
+    : [];
 
   if (loadFailed) {
     return <p role="alert" className="text-body text-foreground-secondary">{t('coupon_error_generic')}</p>;
@@ -129,16 +144,17 @@ export function CouponWalletModule({ lang }: { lang: RouteLanguage }) {
           <div className="flex items-center gap-2 py-6 text-body text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           </div>
-        ) : wallet.held.length === 0 ? (
+        ) : sortedHeld.length === 0 ? (
           <p className="rounded-card border border-border bg-muted px-4 py-5 text-body text-foreground-secondary">
             {t('coupon_wallet_empty')}
           </p>
         ) : (
-          wallet.held.map((entry) => (
+          sortedHeld.map((entry) => (
             <CouponCard
               key={entry.holding.userCouponId}
               coupon={entry.coupon}
               lang={lang}
+              tone={cardTone(entry.holding.status)}
               expiresAtMs={entry.holding.expires}
               badge={statusBadge(entry)}
               action={entry.holding.status === 'active' ? (

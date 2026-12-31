@@ -3,7 +3,7 @@
 import { formatTripDateTime } from '@/modules/rate-details/domain/format-trip';
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, MapPin, ChevronDown, ChevronRight, Lock, Star, Tag } from 'lucide-react';
+import { MapPin, ChevronDown, ChevronRight, Lock, Star, Tag } from 'lucide-react';
 import { FleetVehicle } from '@/modules/rental-search/domain/fleet-data';
 import { RatePricingBreakdown, RentalTripDetails } from '../domain/types';
 import { SpecialEquipmentSelection } from '../domain/equipment';
@@ -203,24 +203,22 @@ export function RateSummarySidebar({
                 role="status"
                 className={
                   isMember
-                    ? 'rounded-control border border-border bg-brand-light p-3.5'
-                    : 'rounded-control border border-border bg-muted p-3.5'
+                    ? 'rounded-control border border-primary/25 bg-brand-light p-3.5'
+                    : 'rounded-control border border-warm/50 bg-background p-3.5'
                 }
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1.5 text-body font-semibold text-foreground">
-                    {isMember ? (
-                      <span className="inline-flex items-center gap-1 rounded-tag bg-brand-deep px-1.5 py-0.5 text-caption font-semibold text-white">
-                        <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
-                        <span className="truncate">{offerName}</span>
-                      </span>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                        <span className="truncate">{offerName}</span>
-                      </>
-                    )}
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  {isMember ? (
+                    <span className="inline-flex min-w-0 items-center gap-1 rounded-tag bg-brand-deep px-2 py-0.5 text-caption font-bold text-white">
+                      <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
+                      <span className="truncate">{offerName}</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex min-w-0 items-center gap-1.5 text-caption font-semibold text-warm-strong">
+                      <Tag className="h-3.5 w-3.5 shrink-0 text-warm" aria-hidden="true" />
+                      <span className="truncate">{t('coupon_applied_banner')}</span>
+                    </span>
+                  )}
                   {!compact && couponRepriceHref && (
                     <ApplyDiscountDialog
                       lang={lang}
@@ -232,45 +230,35 @@ export function RateSummarySidebar({
                         segment: vehicle.segment,
                       }}
                       appliedOffer={{
+                        couponId: trip.coupon.couponId,
                         name: offerName,
+                        benefitLabel: offerBenefit,
                         distribution: trip.coupon.distribution,
                         summary: offerSummary,
                         terms: offerTerms,
                       }}
                       onApplied={() => window.location.assign(couponRepriceHref)}
                       trigger={
-                        <Button type="button" variant="text" size="sm" className="h-auto shrink-0 px-1 py-0 text-caption font-semibold">
+                        <button
+                          type="button"
+                          className="inline-flex min-h-7 shrink-0 items-center text-caption font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                        >
                           {isMember ? t('coupon_enter_code_cta') : t('coupon_switch')}
-                        </Button>
+                        </button>
                       }
                     />
                   )}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-caption font-medium text-foreground-secondary">{offerBenefit}</span>
+                  <span className="text-body font-bold text-foreground">
+                    {isMember ? offerBenefit : offerName}
+                  </span>
                   {(pricing.couponDiscount ?? 0) > 0 && (
-                    <span className={
-                      isMember
-                        ? 'text-caption font-semibold tabular-nums text-success'
-                        : 'inline-flex items-center rounded-tag bg-warm-light px-2 py-0.5 text-caption font-semibold tabular-nums text-warm-strong'
-                    }>
+                    <span className="inline-flex items-center rounded-tag bg-warm px-2 py-0.5 text-caption font-semibold tabular-nums text-white">
                       {t('coupon_you_save').replace('{amount}', money(pricing.couponDiscount!))}
                     </span>
                   )}
                 </div>
-                {offerTerms.length > 0 && (
-                  <details className="group mt-2.5 border-t border-border pt-1.5">
-                    <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 text-caption font-medium text-foreground-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                      {t('coupon_view_terms')}
-                      <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-                    </summary>
-                    <ul className="list-disc space-y-1 pb-1 pl-4 text-caption text-foreground-secondary">
-                      {offerTerms.map((line) => (
-                        <li key={line}>{line}</li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
               </div>
             );
           })() : memberPreview && !compact && couponRepriceHref ? (

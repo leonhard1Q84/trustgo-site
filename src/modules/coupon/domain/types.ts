@@ -103,6 +103,7 @@ export interface CouponQuoteRef {
   couponId: string;
   distribution: CouponDistribution;
   audience: CouponAudience;
+  benefit?: CouponBenefit;
   promotionCode: string;
   names: Record<Language, string>;
   benefitLabels: Record<Language, string>;

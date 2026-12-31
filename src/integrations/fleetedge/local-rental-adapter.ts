@@ -127,6 +127,7 @@ function buildRateDetails(form: SearchFormState, offerId: string, lang: RouteLan
         couponId: coupon.couponId,
         distribution: coupon.distribution,
         audience: coupon.audience,
+        benefit: coupon.benefit,
         promotionCode: coupon.promotionCode,
         names: coupon.names,
         benefitLabels: coupon.benefitLabels,

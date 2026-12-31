@@ -27,6 +27,13 @@ export const couponTranslations: Record<string, Record<Language, string>> = {
     ES: 'Ese código promocional no se aplica a este viaje. Consulta las tarifas disponibles.',
     KO: '해당 프로모션 코드는 이 일정에 적용되지 않습니다. 아래 요금을 확인하세요.',
   },
+  coupon_not_applicable_detail: {
+    EN: "{name} doesn't apply to this trip ({summary}).",
+    ZH: '「{name}」暫不適用於目前行程（{summary}）。',
+    JA: '「{name}」はこの旅程には適用されません（{summary}）。',
+    ES: '"{name}" no se aplica a este viaje ({summary}).',
+    KO: '"{name}" 코드는 이 일정에 적용되지 않습니다({summary}).',
+  },
   coupon_member_badge: {
     EN: 'Member rate',
     ZH: '會員價',
@@ -397,19 +404,5 @@ export const couponTranslations: Record<string, Record<Language, string>> = {
     JA: '{value}%',
     ES: '{value}%',
     KO: '{value}%',
-  },
-  coupon_off_caption: {
-    EN: 'off',
-    ZH: '租金優惠',
-    JA: '割引',
-    ES: 'dto.',
-    KO: '할인',
-  },
-  coupon_rate_off_caption: {
-    EN: 'Rental rate',
-    ZH: '租金直減',
-    JA: 'レンタル料金',
-    ES: 'En la tarifa',
-    KO: '대여 요금',
   },
 };

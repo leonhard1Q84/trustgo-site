@@ -15,6 +15,7 @@ import { localQuoteLifetimeMs } from '@/server/demo-mode';
 import { depotDateTime } from '@/modules/rental-search/domain/depot-time';
 import { readCouponChoice } from '@/server/read-coupon-choice';
 import { attachMemberPricePreview, resolveSearchCoupon } from '@/server/coupon-context';
+import { findCouponByCode } from '@/modules/coupon/domain/catalog';
 import { getSearchMemberRateHint } from '@/modules/coupon/domain/member-rate';
 
 // Rolling availability must use the request clock, never a build-time snapshot.
@@ -84,7 +85,7 @@ export default async function RentPage({
 
   // Coupon layer: ?promo= → session discount → best held coupon (SC-003).
   const promoParam = typeof resolvedSearchParams.promo === 'string' ? resolvedSearchParams.promo : undefined;
-  const { resolvedCoupon, mismatched, displayOffers } = offers.length
+  const { resolvedCoupon, mismatched, mismatchInfo, displayOffers } = offers.length
     ? await readCouponChoice(access => {
       const requested = promoParam || (access && readSessionDiscount(sessionKeyFor(access))?.promotionCode);
       const trip = {
@@ -94,24 +95,28 @@ export default async function RentPage({
       const resolvedCoupon = resolveSearchCoupon({
         promoParam, access, offers, vehicles: FLEET_VEHICLES, trip,
       });
+      const mismatched = !!requested && requested !== resolvedCoupon?.context.coupon.promotionCode;
+      const reqCoupon = mismatched ? findCouponByCode(requested) : undefined;
+      const mismatchInfo = reqCoupon && reqCoupon.distribution === 'redeem'
+        ? { names: reqCoupon.names, summary: reqCoupon.summary }
+        : undefined;
       const displayOffers = resolvedCoupon?.offers
         ?? (!access?.accountId ? attachMemberPricePreview(offers, FLEET_VEHICLES, trip) : offers);
-      return {
-        resolvedCoupon,
-        mismatched: !!requested && requested !== resolvedCoupon?.context.coupon.promotionCode,
-        displayOffers,
-      };
+      return { resolvedCoupon, mismatched, mismatchInfo, displayOffers };
     })
-    : { resolvedCoupon: undefined, mismatched: false, displayOffers: offers };
+    : { resolvedCoupon: undefined, mismatched: false, mismatchInfo: undefined, displayOffers: offers };
 
   return (
     <RentalSearchResults
       form={form}
       couponMismatch={mismatched}
+      couponMismatchInfo={mismatchInfo}
       vehicles={FLEET_VEHICLES}
       offers={displayOffers}
       couponContext={resolvedCoupon ? {
+        couponId: resolvedCoupon.context.coupon.couponId,
         names: resolvedCoupon.context.coupon.names,
+        benefitLabels: resolvedCoupon.context.coupon.benefitLabels,
         distribution: resolvedCoupon.context.coupon.distribution,
         promotionCode: resolvedCoupon.context.coupon.promotionCode,
         summary: resolvedCoupon.context.coupon.summary,

@@ -27,7 +27,9 @@ import {
 import { CouponCard } from './coupon-card';
 
 export interface AppliedOfferInfo {
+  couponId?: string;
   name: string;
+  benefitLabel?: string;
   distribution: CouponDistribution;
   summary?: string;
   terms?: string[];
@@ -68,10 +70,10 @@ function errorKey(error: unknown) {
 
 /**
  * Promotion code dialog / sheet:
- * - Enter a redemption code (shows generic one-line rule before redeem).
- * - Shows currently applied offer with summary & collapsible Terms (only promotion codes can be removed).
- * - Lists redeemed promotion codes eligible for this trip.
- * - Never includes public claimable catalog cards.
+ * - Clean white active offer card with crisp coral-white badge for promo codes
+ *   (or deep-navy member badge + sky-blue border for member rates).
+ * - Filters out the already-applied coupon from the switchable list below (no duplicate cards).
+ * - Terms live cleanly inside the dialog so browsing pages stay uncluttered.
  */
 export function ApplyDiscountDialog({
   lang,
@@ -135,6 +137,9 @@ export function ApplyDiscountDialog({
   const remove = () => run('remove', () => clearSessionDiscount());
 
   const isMemberApplied = appliedOffer?.distribution === 'deal';
+  const otherApplicable = payload.applicable.filter(
+    ({ coupon }) => coupon.couponId !== appliedOffer?.couponId,
+  );
 
   return (
     <Dialog open={open} onOpenChange={(next) => {
@@ -185,31 +190,57 @@ export function ApplyDiscountDialog({
           </div>
 
           {appliedOffer && (
-            <section className="rounded-card border border-border bg-muted p-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-body font-semibold text-foreground">
-                    {isMemberApplied
-                      ? <Star className="h-4 w-4 shrink-0 fill-current text-warm-strong" aria-hidden="true" />
-                      : <Tag className="h-4 w-4 shrink-0 text-warm-strong" aria-hidden="true" />}
-                    <span className="truncate">{appliedOffer.name}</span>
+            <section
+              className={
+                isMemberApplied
+                  ? 'rounded-card border border-primary/30 bg-background p-4'
+                  : 'rounded-card border border-warm/50 bg-background p-4'
+              }
+            >
+              <div className="flex items-center justify-between gap-2">
+                {isMemberApplied ? (
+                  <div className="inline-flex min-w-0 items-center gap-2">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-tag bg-brand-deep px-2 py-0.5 text-caption font-semibold text-white">
+                      <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
+                      <span>{t('coupon_member_badge')}</span>
+                    </span>
+                    <span className="truncate text-caption font-medium text-primary">
+                      {t('coupon_member_auto_applied')}
+                    </span>
                   </div>
-                  {appliedOffer.summary && (
-                    <p className="mt-1 text-caption text-foreground-secondary">{appliedOffer.summary}</p>
-                  )}
-                  <p className="mt-1 text-caption text-muted-foreground">
-                    {isMemberApplied ? t('coupon_member_replace_hint') : (payload.memberRateActive ? t('coupon_remove_fallback_member') : '')}
-                  </p>
-                </div>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-tag bg-warm px-2 py-0.5 text-caption font-semibold text-white">
+                    <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{t('coupon_applied_banner')}</span>
+                  </span>
+                )}
                 {!isMemberApplied && (
-                  <Button type="button" variant="text" size="sm" onClick={remove} disabled={busy !== null}>
-                    {busy === 'remove' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : t('coupon_apply_remove')}
-                  </Button>
+                  <button
+                    type="button"
+                    onClick={remove}
+                    disabled={busy !== null}
+                    className="inline-flex min-h-7 shrink-0 items-center justify-center px-1 text-caption font-semibold text-foreground-secondary transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 cursor-pointer"
+                  >
+                    {busy === 'remove' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : t('coupon_apply_remove')}
+                  </button>
+                )}
+              </div>
+              <div className="mt-2.5 space-y-1">
+                <p className="text-title font-bold text-foreground">
+                  {isMemberApplied ? (appliedOffer.benefitLabel ?? appliedOffer.name) : appliedOffer.name}
+                </p>
+                {appliedOffer.summary && (
+                  <p className="text-caption text-foreground-secondary">{appliedOffer.summary}</p>
+                )}
+                {(isMemberApplied || payload.memberRateActive) && (
+                  <p className="text-caption text-muted-foreground">
+                    {isMemberApplied ? t('coupon_member_replace_hint') : t('coupon_remove_fallback_member')}
+                  </p>
                 )}
               </div>
               {appliedOffer.terms && appliedOffer.terms.length > 0 && (
                 <details className="group mt-3 border-t border-border pt-2">
-                  <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-caption font-medium text-foreground-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 text-caption font-medium text-foreground-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                     {t('coupon_view_terms')}
                     <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
                   </summary>
@@ -223,10 +254,10 @@ export function ApplyDiscountDialog({
             </section>
           )}
 
-          {payload.applicable.length > 0 && (
+          {otherApplicable.length > 0 && (
             <section className="space-y-3">
               <h3 className="text-body font-semibold text-foreground">{t('coupon_your_coupons')}</h3>
-              {payload.applicable.map(({ coupon }) => (
+              {otherApplicable.map(({ coupon }) => (
                 <CouponCard
                   key={coupon.couponId}
                   coupon={coupon}

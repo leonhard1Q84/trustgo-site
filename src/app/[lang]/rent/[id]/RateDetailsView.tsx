@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Info, Star } from 'lucide-react';
+import { Info, Star, Tag } from 'lucide-react';
 import { FleetVehicle } from '@/modules/rental-search/domain/fleet-data';
 import {
   RentalTripDetails,
@@ -131,35 +131,33 @@ export function RateDetailsView({
                   role="status"
                   className={
                     isMember
-                      ? 'flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-brand-light px-4 py-2.5 lg:hidden'
-                      : 'flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-muted px-4 py-2.5 lg:hidden'
+                      ? 'flex flex-wrap items-center justify-between gap-3 rounded-card border border-primary/25 bg-brand-light px-4 py-2.5 lg:hidden'
+                      : 'flex flex-wrap items-center justify-between gap-3 rounded-card border border-warm/50 bg-background px-4 py-2.5 lg:hidden'
                   }
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     {isMember ? (
-                      <span className="inline-flex items-center gap-1 rounded-tag bg-brand-deep px-2 py-0.5 text-caption font-semibold text-white">
-                        <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
-                        <span>{offerName}</span>
-                      </span>
+                      <>
+                        <span className="inline-flex items-center gap-1 rounded-tag bg-brand-deep px-2 py-0.5 text-caption font-semibold text-white">
+                          <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
+                          <span>{offerName}</span>
+                        </span>
+                        <span className="text-caption font-medium text-foreground-secondary">
+                          {offerBenefit}
+                        </span>
+                      </>
                     ) : (
                       <>
-                        <span className="inline-flex items-center gap-1.5 text-body font-semibold text-primary">
-                          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1 text-caption font-semibold text-warm-strong">
+                          <Tag className="h-3.5 w-3.5 shrink-0 text-warm" aria-hidden="true" />
                           <span>{t('coupon_applied_banner')}</span>
                         </span>
-                        <span className="text-body font-semibold text-foreground">{offerName}</span>
+                        <span className="text-body font-bold text-foreground">{offerName}</span>
                       </>
                     )}
-                    <span className="text-caption font-medium text-foreground-secondary">
-                      {offerBenefit}
-                    </span>
                   </div>
                   {(pricing.couponDiscount ?? 0) > 0 && (
-                    <span className={
-                      isMember
-                        ? 'shrink-0 text-caption font-semibold tabular-nums text-success'
-                        : 'inline-flex shrink-0 items-center rounded-tag bg-warm-light px-2 py-0.5 text-caption font-semibold tabular-nums text-warm-strong'
-                    }>
+                    <span className="inline-flex shrink-0 items-center rounded-tag bg-warm px-2 py-0.5 text-caption font-semibold tabular-nums text-white">
                       {t('coupon_you_save').replace('{amount}', `${pricing.currency}${pricing.couponDiscount}`)}
                     </span>
                   )}

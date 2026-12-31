@@ -74,7 +74,9 @@ export function HomeDiscount({ form, lang }: { form: SearchFormState; lang: Rout
     <ApplyDiscountDialog
       lang={lang}
       appliedOffer={selected ? {
+        couponId: selected.couponId,
         name: selected.names[language] ?? selected.names.EN,
+        benefitLabel: selected.benefitLabels[language] ?? selected.benefitLabels.EN,
         distribution: selected.distribution,
         summary: selected.summary[language] ?? selected.summary.EN,
         terms: selected.terms[language] ?? selected.terms.EN,

@@ -2,8 +2,6 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  CheckCircle2,
-  ChevronDown,
   FilterX,
   RotateCcw,
   ShieldAlert,
@@ -56,7 +54,9 @@ const SORTERS: Record<SortKey, (a: VehicleGroup, b: VehicleGroup) => number> = {
 
 /** Public-safe coupon context resolved server-side for this trip. */
 export interface SearchCouponContext {
+  couponId: string;
   names: Record<Language, string>;
+  benefitLabels: Record<Language, string>;
   distribution: CouponDistribution;
   promotionCode: string;
   summary: Record<Language, string>;
@@ -79,12 +79,13 @@ interface RentalResultsViewProps {
   resultsExpiresAt?: string;
   couponContext?: SearchCouponContext;
   couponMismatch?: boolean;
+  couponMismatchInfo?: { names: Record<Language, string>; summary: Record<Language, string> };
   memberRateHint?: MemberRateHint | null;
 }
 
 export function RentalResultsView({
   vehicles, offers, lang, pickupLocation, licenseCountry, rentalDays, searchParams, docNotice,
-  resultsCheckedAt, resultsExpiresAt, couponContext, couponMismatch, memberRateHint,
+  resultsCheckedAt, resultsExpiresAt, couponContext, couponMismatch, couponMismatchInfo, memberRateHint,
 }: RentalResultsViewProps) {
   const t = (k: string) => getTranslation(k, lang);
   const { isAuthenticated } = useAuth();
@@ -317,7 +318,7 @@ export function RentalResultsView({
                 </div>
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 lg:mt-0">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 lg:mt-3">
                 <p className="hidden text-body text-foreground-secondary lg:block">
                   {t('results_count').replace('{count}', String(visible.length))}
                 </p>
@@ -334,7 +335,7 @@ export function RentalResultsView({
                     trigger={
                       <button
                         type="button"
-                        className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-control px-2 text-body font-semibold text-primary hover:bg-brand-light hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-control px-2 text-body font-semibold text-primary hover:bg-brand-light hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:ml-auto cursor-pointer"
                       >
                         <Tag className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>{t('coupon_enter_code_cta')}</span>
@@ -344,86 +345,88 @@ export function RentalResultsView({
                 )}
               </div>
 
-              {couponMismatch && <p role="status" className="py-2 text-body text-foreground-secondary">{t('coupon_not_applicable')}</p>}
-              {/* Full-width offer status bar directly above vehicle cards */}
+              {couponMismatch && (
+                <p role="status" className="py-2 text-body text-foreground-secondary">
+                  {couponMismatchInfo
+                    ? t('coupon_not_applicable_detail')
+                      .replace('{name}', couponMismatchInfo.names[routeToLanguage(lang)] ?? couponMismatchInfo.names.EN)
+                      .replace('{summary}', couponMismatchInfo.summary[routeToLanguage(lang)] ?? couponMismatchInfo.summary.EN)
+                    : t('coupon_not_applicable')}
+                </p>
+              )}
+
               {couponContext ? (() => {
                 const language = routeToLanguage(lang);
                 const isMember = couponContext.distribution === 'deal';
                 const offerName = couponContext.names[language] ?? couponContext.names.EN;
+                const offerBenefit = couponContext.benefitLabels[language] ?? couponContext.benefitLabels.EN;
                 const offerSummary = couponContext.summary[language] ?? couponContext.summary.EN;
                 const offerTerms = couponContext.terms[language] ?? couponContext.terms.EN;
+                const trip = {
+                  rentalDays,
+                  pickupDate: typeof searchParams.pickupDate === 'string' ? searchParams.pickupDate : undefined,
+                  pickupTime: typeof searchParams.pickupDate === 'string' ? searchParams.pickupDate.split('T')[1] : undefined,
+                  storeCode: typeof searchParams.pickupStoreCode === 'string' ? searchParams.pickupStoreCode : offers[0]?.storeCode,
+                };
                 return (
                   <div
                     role="status"
                     className={
                       isMember
-                        ? 'mt-3 rounded-card border border-border bg-brand-light px-4 py-2.5 lg:mt-0'
-                        : 'mt-3 rounded-card border border-border bg-muted px-4 py-3 lg:mt-0'
+                        ? 'mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-card border border-primary/25 bg-brand-light px-4 py-3'
+                        : 'mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-card bg-warm px-4 py-3 text-white'
                     }
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {isMember ? (
-                            <span className="inline-flex items-center gap-1 rounded-tag bg-brand-deep px-2 py-0.5 text-caption font-semibold text-white">
-                              <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
-                              <span>{offerName}</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 text-body font-semibold text-primary">
-                              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                              <span>{t('coupon_applied_banner')}</span>
-                            </span>
-                          )}
-                          <span className={isMember ? 'text-body font-medium text-foreground' : 'text-body font-semibold text-foreground'}>
-                            {isMember ? t('coupon_member_auto_applied') : offerName}
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                      {isMember ? (
+                        <>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-deep px-2.5 py-0.5 text-caption font-semibold text-white">
+                            <Star className="h-3 w-3 shrink-0 fill-current text-warm" aria-hidden="true" />
+                            <span>{offerName}</span>
                           </span>
-                        </div>
-                        {!isMember && offerSummary && (
-                          <p className="mt-0.5 text-caption text-foreground-secondary">{offerSummary}</p>
-                        )}
-                      </div>
-                      <ApplyDiscountDialog
-                        lang={lang}
-                        trip={{
-                          rentalDays,
-                          pickupDate: typeof searchParams.pickupDate === 'string' ? searchParams.pickupDate : undefined,
-                          pickupTime: typeof searchParams.pickupDate === 'string' ? searchParams.pickupDate.split('T')[1] : undefined,
-                          storeCode: typeof searchParams.pickupStoreCode === 'string' ? searchParams.pickupStoreCode : offers[0]?.storeCode,
-                        }}
-                        appliedOffer={{
-                          name: offerName,
-                          distribution: couponContext.distribution,
-                          summary: offerSummary,
-                          terms: offerTerms,
-                        }}
-                        onApplied={onCouponApplied}
-                        trigger={
-                          <Button type="button" variant="text" size="sm" className="h-9 shrink-0 px-2 text-body font-semibold">
-                            {isMember ? t('coupon_enter_code_cta') : t('coupon_switch')}
-                          </Button>
-                        }
-                      />
+                          <span className="text-body font-bold text-foreground">{offerBenefit}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-tag bg-background px-2 py-0.5 text-caption font-bold text-warm-strong">
+                            <Tag className="h-3 w-3 shrink-0 text-warm" aria-hidden="true" />
+                            <span>{t('coupon_applied_banner')}</span>
+                          </span>
+                          <span className="text-title font-bold text-white">{offerName}</span>
+                        </>
+                      )}
                     </div>
-                    {!isMember && offerTerms.length > 0 && (
-                      <details className="group mt-2 border-t border-border pt-1.5">
-                        <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 text-caption font-medium text-foreground-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                          {t('coupon_view_terms')}
-                          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-                        </summary>
-                        <ul className="list-disc space-y-1 pb-1 pl-5 text-caption text-foreground-secondary">
-                          {offerTerms.map((line) => (
-                            <li key={line}>{line}</li>
-                          ))}
-                        </ul>
-                      </details>
-                    )}
+                    <ApplyDiscountDialog
+                      lang={lang}
+                      trip={trip}
+                      appliedOffer={{
+                        couponId: couponContext.couponId,
+                        name: offerName,
+                        benefitLabel: offerBenefit,
+                        distribution: couponContext.distribution,
+                        summary: offerSummary,
+                        terms: offerTerms,
+                      }}
+                      onApplied={onCouponApplied}
+                      trigger={
+                        <button
+                          type="button"
+                          className={
+                            isMember
+                              ? 'inline-flex min-h-8 shrink-0 items-center justify-center rounded-full bg-background px-4 py-1.5 text-caption font-semibold text-primary shadow-raised transition-colors hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] cursor-pointer'
+                              : 'inline-flex min-h-8 shrink-0 items-center justify-center rounded-full bg-background px-4 py-1.5 text-caption font-semibold text-warm-strong shadow-raised transition-colors hover:bg-warm-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] cursor-pointer'
+                          }
+                        >
+                          {isMember ? t('coupon_enter_code_cta') : t('coupon_switch')}
+                        </button>
+                      }
+                    />
                   </div>
                 );
               })() : !isAuthenticated && memberRateHint ? (
                 <div
                   role="status"
-                  className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-card bg-brand-deep px-4 py-3 text-white lg:mt-0"
+                  className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-card bg-brand-deep px-4 py-3 text-white"
                 >
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="inline-flex shrink-0 items-center gap-1.5 text-body font-bold">
@@ -438,7 +441,7 @@ export function RentalResultsView({
                   <button
                     type="button"
                     onClick={() => openAuthModal({ onSuccess: () => refresh() })}
-                    className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-control bg-background px-4 py-1.5 text-body font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] cursor-pointer"
+                    className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-full bg-background px-4 py-1.5 text-body font-semibold text-foreground shadow-raised transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] cursor-pointer"
                   >
                     {t('coupon_member_sign_in')}
                   </button>

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Briefcase, Check, ChevronDown, Fuel, Gauge, Info, MapPin, Star, Users } from 'lucide-react';
+import { Briefcase, Check, ChevronDown, Fuel, Gauge, Info, MapPin, Star, Tag, Users } from 'lucide-react';
 import { routeToLanguage, type RouteLanguage } from '@/i18n/locales';
 import { getTranslation } from '@/i18n/useI18n';
 import { useIsTabletUp } from '@/shared/ui/use-media-query';
@@ -229,16 +229,19 @@ export function VehicleGroupCard({
                   <span>{t('coupon_member_badge')}</span>
                 </span>
                 {saved > 0 && (
-                  <span className="text-caption font-semibold text-success">
+                  <span className="text-caption font-bold text-warm-strong">
                     {t('coupon_you_save').replace('{amount}', `${offer.currency}${formatPrice(saved)}`)}
                   </span>
                 )}
               </>
             ) : (
-              <span className="inline-flex items-center rounded-tag bg-warm-light px-2 py-0.5 text-caption font-semibold text-warm-strong">
-                {saved > 0
-                  ? t('coupon_you_save').replace('{amount}', `${offer.currency}${formatPrice(saved)}`)
-                  : t('coupon_applied_tag')}
+              <span className="inline-flex items-center gap-1 rounded-tag bg-warm px-2 py-0.5 text-caption font-semibold text-white">
+                <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>
+                  {saved > 0
+                    ? t('coupon_you_save').replace('{amount}', `${offer.currency}${formatPrice(saved)}`)
+                    : t('coupon_applied_tag')}
+                </span>
               </span>
             )}
           </div>
